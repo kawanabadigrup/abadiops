@@ -12,6 +12,38 @@
 
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+/**
+ * Cut-off gaji milik rumah ini, satu sumber: config/rumah.json → <rumah>.payroll.cutoff.
+ *
+ * Angka cut-off TIDAK boleh ditulis tetap di sini: tiap rumah punya aturannya
+ * sendiri (SUM 1–akhir bulan, KMB TRA 16–15, KMB Projek 26–25), dan angka tetap
+ * hanya benar untuk satu rumah.
+ */
+const KUNCI_RUMAH = { kmb: 'kmbtra', kmbprojek: 'kmbprojek', sum: 'sum', kmbbupr: 'kmbbupr' };
+
+function cutoffRumah(rumahFolder) {
+  const folder = path.basename(rumahFolder);
+  const kunci = KUNCI_RUMAH[folder];
+  if (!kunci) {
+    console.error(`[PERINGATAN] Folder ${rumahFolder} tidak punya kunci rumah; cut-off payroll dibiarkan kosong.`);
+    return null;
+  }
+  const configPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config', 'rumah.json');
+  try {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const cutoff = config[kunci]?.payroll?.cutoff;
+    if (!Number.isInteger(cutoff)) {
+      console.error(`[PERINGATAN] ${kunci}.payroll.cutoff tidak ada di config/rumah.json; cut-off payroll dibiarkan kosong.`);
+      return null;
+    }
+    return cutoff;
+  } catch (e) {
+    console.error(`[GALAT] Tidak bisa membaca config/rumah.json: ${e.message}`);
+    return null;
+  }
+}
 
 const THEME_CSS = `<style id="ds-theme">
 :root{
@@ -169,7 +201,7 @@ const CLIENT_SHIM = `<script id="abadi-gas-shim">
 })();
 </script>`;
 
-function compileGasTemplateToFunction(rawHtml, dir) {
+function compileGasTemplateToFunction(rawHtml, dir, cutoff = null) {
   // Pre-load includes
   const includes = {};
   const allFiles = fs.readdirSync(dir).filter(f => f.endsWith('.html'));
@@ -229,7 +261,10 @@ function compileGasTemplateToFunction(rawHtml, dir) {
     var userScope = ctx.userScope || null;
     var currentView = ctx.currentView || 'pending';
     var activeFilter = ctx.activeFilter || 'all';
-    var PAYROLL_CUTOFF_TANGGAL = ctx.PAYROLL_CUTOFF_TANGGAL || 25;
+    // Cut-off gaji milik RUMAH ini, dibaca dari config/rumah.json.
+    // Sempat angka tetap 25 di sini, yang benar untuk satu rumah saja
+    // (KMB Projek: 26 sampai 25) dan salah untuk tiga rumah lain.
+    var PAYROLL_CUTOFF_TANGGAL = ctx.PAYROLL_CUTOFF_TANGGAL || ${cutoff === null ? 'null' : cutoff};
     var viewAsMechanicId = ctx.viewAsMechanicId || '';
     var backToken = ctx.backToken || '';
     var tampilkanMeter = ctx.tampilkanMeter !== false;
@@ -359,6 +394,8 @@ export function buildHouseTemplates(rumahFolder) {
     return;
   }
 
+  const cutoff = cutoffRumah(rumahFolder);
+
   const files = fs.readdirSync(webDir).filter(f => f.endsWith('.html'));
   const pageMap = {};
 
@@ -376,7 +413,7 @@ export function buildHouseTemplates(rumahFolder) {
     pageMap[baseName.toLowerCase()] = fnName;
 
     const rawHtml = fs.readFileSync(path.join(webDir, f), 'utf8');
-    const fnBody = compileGasTemplateToFunction(rawHtml, webDir);
+    const fnBody = compileGasTemplateToFunction(rawHtml, webDir, cutoff);
     fileContent += `function ${fnName}(ctx) {\n${fnBody}\n}\n\n`;
   }
 
