@@ -3,6 +3,10 @@
     "nama": "SUM V2",
     "label_site": "SUM V2",
     "zona_waktu": "Asia/Makassar",
+    "payroll": {
+      "cutoff": 1,
+      "catatan": "Periode gaji 1 sampai akhir bulan kalender. GAS SUM tidak punya _PeriodePayroll.gs; PayrollService.js menghitung startDate = tanggal 1, endDate = tanggal 0 bulan berikutnya."
+    },
     "skema": "sum",
     "rpc": "sum",
     "awalan_token": "sum-",
@@ -88,6 +92,10 @@
     "label_site": "KMB TRA",
     "zona_waktu": "Asia/Jakarta",
     "worker": "kmb",
+    "payroll": {
+      "cutoff": 16,
+      "catatan": "Periode gaji tanggal 16 sampai 15 bulan berikutnya. GAS: _PeriodePayroll.gs, PAYROLL_CUTOFF_TANGGAL = 16."
+    },
     "skema": "kmb",
     "rpc": "kmbtra",
     "awalan_token": "kmb-",
@@ -200,6 +208,10 @@
     "label_site": "KMB Projek",
     "zona_waktu": "Asia/Jakarta",
     "skema": "kmb_projek",
+    "payroll": {
+      "cutoff": 26,
+      "catatan": "Periode gaji tanggal 26 sampai 25 bulan berikutnya. GAS: _PeriodePayroll.gs, PAYROLL_CUTOFF_TANGGAL = 26."
+    },
     "rpc": "kmb",
     "awalan_token": "kmbp-",
     "section": [
@@ -262,6 +274,10 @@
     "label_site": "BUPR",
     "zona_waktu": "Asia/Jakarta",
     "skema": "kmbbupr",
+    "payroll": {
+      "cutoff": 16,
+      "catatan": "Periode gaji tanggal 16 sampai 15 bulan berikutnya (Raka, 13 Des 2026). BELUM TERVERIFIKASI: GAS BUPR (script 1EMxIxcP…) tidak bisa di-clasp ('The caller does not have permission'), dan bundel Worker memakai kode GAS KMB Projek yang cut-offnya 26. Lihat docs/BUG-DICATAT.md #50."
+    },
     "rpc": "kmbbupr",
     "awalan_token": "bupr-",
     "section": [

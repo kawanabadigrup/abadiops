@@ -72,8 +72,9 @@ const PETA: Record<string, Keterangan> = {
   },
   periode_payroll_mulai: {
     sifat: 'belum_dipakai',
-    dampak: 'BELUM ADA kode yang membacanya. Cut-off gaji diambil dari tetapan '
-      + 'CUTOFF_BAWAAN (tanggal 16) di src/domain/periode.ts, bukan dari baris ini. '
+    dampak: 'BELUM ADA kode yang membacanya. Cut-off gaji diambil dari '
+      + 'config/rumah.json payroll.cutoff (lewat env RUMAH) ke CUTOFF_BAWAAN di '
+      + 'src/domain/periode.ts, bukan dari baris ini. '
       + 'Mengubah angka di sini TIDAK menggeser satu periode gaji pun.',
   },
   shift1_mulai: {

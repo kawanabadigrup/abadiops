@@ -12,6 +12,15 @@ Formatnya:
 
 ---
 
+### 2026-12-13 · Gabriel (+ Hermes) · bersama (web empat rumah) — cut-off gaji per rumah di web
+- Berubah: **cut-off gaji web kini per rumah**, bukan 16 untuk semuanya (Gabriel: SUM 1–30/31, TRA 16–15, BUPR 16–15, Projek 26–25).
+  1. `src/domain/periode.ts`: `CUTOFF_BAWAAN` dibaca sekali dari `config/rumah.json` `payroll.cutoff` lewat env `RUMAH` (`kmbtra`/`kmbbupr`/`kmbprojek`/`sum`, boleh berawalan `latihan_`); tanpa `RUMAH` tetap 16 seperti sebelumnya, jadi uji lama tidak berubah.
+  2. Rumus `periodeSaatIni`/`periodeBerakhir` TIDAK diubah — cut-off 1 sudah benar dengan rumus lama (bulan berjalan sampai hari terakhir; Feb 28/29 ikut kabisat). Percobaan menambah cabang khusus cut-off 1 dibatalkan karena menggeser tanggal.
+  3. Semua pemakai web ikut otomatis karena memakai `CUTOFF_BAWAAN`: kueri Performa/peringkat/tren, export payroll, simulasi approve, `app/reports`, surut bersama. Teks `dampakSetelan.ts` dan komentar `surutBersama.ts` diperbarui supaya tidak lagi menyebut "tanggal 16".
+  4. `docs/KEPUTUSAN.md` entri 13 Des; `docs/BUG-DICATAT.md` #50.
+- Bukti fungsi (bukan bukti tayang): `RUMAH=sum|kmbtra|kmbbupr|kmbprojek|latihan_sum` + tanggal 13 Des 2026 → SUM 1–31 Des 2026, TRA 16 Nov–15 Des, BUPR 16 Nov–15 Des, Projek 26 Nov–25 Des, `latihan_sum` sama dengan `sum`. `tests/periode.test.ts` 28/28 lulus (tanpa `RUMAH` `CUTOFF_BAWAAN` tetap 16; Feb 28/29/31 hari). `npx tsc --noEmit` bersih untuk `src/` (17 galat lama hanya di `tests/`). `npm run build` lulus.
+- Belum selesai / berikutnya: **satu hal yang harus diputuskan saat deploy** — Worker/Next harus diberi `RUMAH` per rumah (mis. `RUMAH=kmbprojek`); tanpa itu nilainya jatuh ke 16. Belum ada deploy/push dari entri ini. GAS tidak disentuh: bundel GAS BUPR (`workers/kmbbupr/gas/gas-kamar.js:9811`) masih 26, jadi Web-GAS BUPR masih 26–25 sampai cut-off GAS BUPR dipastikan (BUG-DICATAT #50). PA/MTBF/MTTR Dashboard Teknis sengaja tetap bulan kalender.
+
 ### 2026-12-13 · Gabriel (+ Hermes) · bersama — payroll November 4 rumah: GAS vs abadiops
 - Berubah (hanya pemeriksaan; tidak ada tulis ke GAS/Sheets/Supabase, tidak ada `clasp push`):
   1. Kode GAS terkunci tiap rumah di-clasp ke `D:/marbaru/gas-clone/` (di luar repo, sesuai `tools/kembar/README.md`): `kmbtra` v301, `kmbprojek` v49, `sum` v201. `kmbbupr` **tidak bisa** di-clone (`The caller does not permission`), jadi dipakai clone `kmbprojek` v49 — `workers/kmbbupr/gas/gas-kamar.js` menyatakan BUPR memakai GAS kmbprojek.

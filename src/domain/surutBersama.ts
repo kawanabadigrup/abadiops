@@ -84,9 +84,10 @@ export interface BarisDampak {
 /**
  * Menyusun laporan dari baris-baris yang sudah dihitung pemanggilnya.
  *
- * Periode dikelompokkan dengan `periodeSaatIni`, yaitu cut-off 16-15 —
- * BUKAN bulan kalender. Yang perlu dibaca orang adalah periode gaji mana yang
- * bergeser, dan periode gaji tidak sama dengan bulan.
+ * Periode dikelompokkan dengan `periodeSaatIni`, yaitu cut-off milik rumah ini
+ * (TRA/BUPR 16-15, Projek 26-25, SUM 1-akhir bulan) — BUKAN bulan kalender.
+ * Yang perlu dibaca orang adalah periode gaji mana yang bergeser, dan periode
+ * gaji tidak sama dengan bulan.
  */
 export function rangkumDampak(
   baris: BarisDampak[],
