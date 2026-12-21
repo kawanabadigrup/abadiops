@@ -82,8 +82,7 @@
         "web:approvals": "sum_baca_pending_sql",
         "web:": "sum_baca_dashboard_sql",
         "web:dashboard": "sum_baca_dashboard_sql",
-        "web:mechanic": "sum_baca_dashboard_sql",
-        "pemicu:penjagaOtomatis": "sum_baca_dashboard_sql"
+        "web:mechanic": "sum_baca_dashboard_sql"
       }
     }
   },
@@ -198,8 +197,7 @@
         "web:approvals": "kmb_baca_pending_sql",
         "web:": "kmb_baca_dashboard_sql",
         "web:dashboard": "kmb_baca_dashboard_sql",
-        "web:mechanic": "kmb_baca_dashboard_sql",
-        "pemicu:penjagaOtomatis": "kmb_baca_dashboard_sql"
+        "web:mechanic": "kmb_baca_dashboard_sql"
       }
     }
   },

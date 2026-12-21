@@ -184,9 +184,101 @@
     .alert-info { background: #EFF6FF; color: #1E40AF; border: 1px solid #93C5FD; }
     .alert-warn { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
     .hidden { display: none !important; }
+
+    /* Pop-up notifikasi mengambang di pojok kanan atas */
+    .toast-stack {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      max-width: min(390px, calc(100vw - 36px));
+      pointer-events: none;
+    }
+    .toast-pop {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.78rem 0.95rem;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      line-height: 1.4;
+      font-weight: 500;
+      box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+      animation: toastSlideIn 0.2s ease-out;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast-pop.hiding { opacity: 0; transform: translateX(16px); }
+    .toast-pop-msg { flex: 1; word-break: break-word; }
+    .toast-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      opacity: 0.65;
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 0.15rem;
+    }
+    .toast-close:hover { opacity: 1; }
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Stabilkan kontainer & tabel agar tidak terpotong di desktop maupun mobile */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .container { width: 100%; }
+    .panel-card, .switch-card { min-width: 0; }
+    .panel-card > div[style*="overflow-x:auto"], .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Mobile-friendly layout */
+    @media (max-width: 768px) {
+      body { padding: 0.75rem; }
+      header { margin-bottom: 1rem; padding-bottom: 0.75rem; gap: 0.5rem; }
+      .logo { font-size: 1.05rem; line-height: 1.3; flex: 1 1 100%; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      .nav-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 0.35rem;
+        margin-bottom: 1rem;
+      }
+      .nav-tabs::-webkit-scrollbar { display: none; }
+      .nav-tab { white-space: nowrap; flex: 0 0 auto; padding: 0.5rem 0.8rem; font-size: 0.84rem; }
+      .panel-card, .switch-card { padding: 0.95rem; }
+      .panel-title { font-size: 0.98rem; gap: 0.5rem; }
+      .switch-grid { grid-template-columns: 1fr; gap: 0.9rem; }
+      .meta-row { gap: 0.5rem; flex-wrap: wrap; }
+      .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+      .kpi-box { padding: 0.7rem 0.8rem; }
+      .kpi-val { font-size: 1.15rem; }
+      .toolbar { flex-direction: column; align-items: stretch; gap: 0.6rem; padding: 0.75rem; }
+      .toolbar-item { min-width: 0; width: 100%; flex: none; }
+      .form-row { grid-template-columns: 1fr; gap: 0.65rem; }
+      .form-control { font-size: 16px; }
+      .modal-box { width: 96%; padding: 1.1rem; max-height: 92vh; }
+      .modal-actions { flex-wrap: wrap; }
+      .modal-actions .btn { flex: 1 1 auto; }
+      th, td { padding: 0.55rem 0.5rem; font-size: 0.8rem; }
+      .btn-sm { padding: 0.42rem 0.68rem; font-size: 0.78rem; }
+      #viewLogin { margin: 1.5rem auto; padding: 1.35rem; }
+      .toast-stack { top: 10px; right: 10px; left: 10px; max-width: none; }
+    }
   </style>
 </head>
 <body>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <div class="container">
     <header>
       <div class="logo">
@@ -492,8 +584,13 @@
     // Sumbernya RUMAH di wrangler.toml pintu dan config/rumah.json; panel tidak menulis daftar kamar sendiri.
     let DAFTAR_RUMAH = [];
 
+    function daftarRumahUtama() {
+      return DAFTAR_RUMAH.filter((r) => !r.latihan && !String(r.kode || '').startsWith('latihan_'));
+    }
+
     function rumahPertama() {
-      return (DAFTAR_RUMAH[0] && DAFTAR_RUMAH[0].kode) || '';
+      const u = daftarRumahUtama();
+      return (u[0] && u[0].kode) || '';
     }
 
     function profilRumah(kode) {
@@ -659,11 +756,37 @@
       membuka: ['MEMBUKA', 'badge-membuka', 'Peralihan kembali ke GAS: tidak ada penulis, kiriman HP ditahan'],
     };
 
+    function tampilToast(teks, jenis) {
+      if (!teks) return;
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const kelas = ({ ok: 'alert-success', success: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
+      const item = document.createElement('div');
+      item.className = 'toast-pop ' + kelas;
+      const msg = document.createElement('div');
+      msg.className = 'toast-pop-msg';
+      msg.textContent = teks;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-close';
+      btn.setAttribute('aria-label', 'Tutup');
+      btn.textContent = '×';
+      const tutup = () => {
+        item.classList.add('hiding');
+        setTimeout(() => item.remove(), 200);
+      };
+      btn.onclick = tutup;
+      item.appendChild(msg);
+      item.appendChild(btn);
+      stack.appendChild(item);
+      const durasi = (jenis === 'ok' || jenis === 'success' || jenis === 'info') ? 4500 : 7000;
+      setTimeout(tutup, durasi);
+    }
+
     function pesanMigrasi(teks, jenis) {
       const el = document.getElementById('migrasiAlert');
-      if (!teks) { el.classList.add('hidden'); return; }
-      el.className = 'alert alert-' + (jenis || 'info');
-      el.textContent = teks;
+      if (el) el.classList.add('hidden');
+      if (teks) tampilToast(teks, jenis || 'info');
     }
 
     async function ambilJson(url, opsi = {}) {
@@ -881,11 +1004,15 @@
 
     function pesan(idBox, teks, jenis) {
       const box = document.getElementById(idBox);
-      if (!box) return;
-      if (!teks) { box.classList.add('hidden'); return; }
-      box.textContent = teks;
-      box.className = 'alert ' + ({ ok: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
-      box.classList.remove('hidden');
+      if (idBox === 'modalBarisAlert' && box) {
+        if (!teks) { box.classList.add('hidden'); return; }
+        box.textContent = teks;
+        box.className = 'alert ' + ({ ok: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
+        box.classList.remove('hidden');
+        return;
+      }
+      if (box) box.classList.add('hidden');
+      if (teks) tampilToast(teks, jenis);
     }
 
     function labelKolom(h, j) {
@@ -898,7 +1025,7 @@
     }
 
     function tombolRumah(bagian, aktif) {
-      return DAFTAR_RUMAH.map((r) => `<button type="button" class="btn btn-sm ${r.kode === aktif ? 'btn-primary' : 'btn-secondary'}" onclick="gantiRumah('${bagian}', '${escapeAttr(r.kode)}')">${escapeHtml(r.nama)} (${escapeHtml(r.skema || r.kode)})</button>`).join('');
+      return daftarRumahUtama().map((r) => `<button type="button" class="btn btn-sm ${r.kode === aktif ? 'btn-primary' : 'btn-secondary'}" onclick="gantiRumah('${bagian}', '${escapeAttr(r.kode)}')">${escapeHtml(r.nama)} (${escapeHtml(r.skema || r.kode)})</button>`).join('');
     }
 
     function gantiRumah(bagian, kode) {
@@ -917,7 +1044,7 @@
       const isi = (sel, aktif) => {
         const el = document.getElementById(sel);
         if (!el) return;
-        el.innerHTML = DAFTAR_RUMAH.map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)} (skema ${escapeHtml(r.skema || r.kode)})</option>`).join('');
+        el.innerHTML = daftarRumahUtama().map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)} (skema ${escapeHtml(r.skema || r.kode)})</option>`).join('');
         el.value = aktif;
       };
       isi('pilihRumahPengguna', RUMAH_PENGGUNA);
@@ -1109,6 +1236,13 @@
       return pilihan.prefix + String(nextNum).padStart(pad, '0');
     }
 
+    function kosongkanSelect(id) {
+      const el = document.getElementById(id);
+      if (!el || el.disabled) return;
+      el.value = '';
+      el.dispatchEvent(new Event('change'));
+    }
+
     function cekPilihanBaru(el, namaKolom) {
       if (el.value === '__baru__') {
         const baru = prompt('Masukkan nilai baru untuk ' + namaKolom + ':');
@@ -1182,12 +1316,12 @@
         unit_type: [],
         unit_model: [],
       };
-      function buatSelectPilihan(id, label, opsi, v) {
-        return `<select id="${id}" class="form-control" onchange="cekPilihanBaru(this, '${escapeHtml(label)}')">
+      function buatSelectPilihan(id, label, opsi, v, disabled) {
+        return `<div style="display:flex;gap:6px;align-items:center;"><select id="${id}" class="form-control" style="flex:1;" onchange="cekPilihanBaru(this, '${escapeHtml(label)}')"${disabled ? ' disabled title="Dihitung otomatis dari rumus spreadsheet"' : ''}>
           <option value="">(kosong)</option>
           ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
           <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
-        </select>`;
+        </select><button type="button" onclick="kosongkanSelect('${id}')" title="Kosongkan nilai" aria-label="Kosongkan ${escapeHtml(label)}"${disabled ? ' disabled' : ''} style="flex:0 0 auto;width:36px;height:36px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#64748b;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">✕</button></div>`;
       }
 
       document.getElementById('isiModalBaris').innerHTML = s.kolom.map((h, j) => {
@@ -1217,7 +1351,7 @@
           const dariSheet = (s.baris || []).map((x) => String(x.tampil[j] || '').trim()).filter(Boolean);
           const opsi = Array.from(new Set([...pilihanKolom[nama], ...dariSheet, v])).filter(Boolean);
           isian = (opsi.length || nama === 'unit_type' || nama === 'unit_model' || nama === 'unit_scope')
-            ? buatSelectPilihan(id, labelKolom(h, j), opsi, v)
+            ? buatSelectPilihan(id, labelKolom(h, j), opsi, v, berumus)
             : `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}">`;
         } else {
           const petunjuk = nama === 'email' && jenis === 'pengguna'
@@ -1316,9 +1450,9 @@
         if (!r.success) { isi.textContent = r.error || 'Gagal memuat log.'; return; }
         if (!r.log.length) { isi.textContent = 'Belum ada perubahan lewat pusat admin.'; return; }
         const ringkas = (o) => o ? Object.entries(o).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ') : '';
-        isi.innerHTML = '<table><thead><tr><th>Waktu</th><th>Sheet</th><th>Aksi</th><th>Baris</th><th>Kunci</th><th>Oleh</th><th>Uang</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>'
+        isi.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Waktu</th><th>Sheet</th><th>Aksi</th><th>Baris</th><th>Kunci</th><th>Oleh</th><th>Uang</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>'
           + r.log.map((x) => `<tr><td>${escapeHtml(new Date(x.waktu).toLocaleString('id-ID'))}</td><td>${escapeHtml(x.sheet)}</td><td>${escapeHtml(x.aksi)}</td><td>${x.baris ?? ''}</td><td>${escapeHtml(x.kunci || '')}</td><td>${escapeHtml(x.oleh)}</td><td>${x.uang ? '💰' : ''}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sebelum))}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sesudah))}</td></tr>`).join('')
-          + '</tbody></table>';
+          + '</tbody></table></div>';
       } catch (e) { isi.textContent = 'Gagal: ' + e.message; }
     }
 

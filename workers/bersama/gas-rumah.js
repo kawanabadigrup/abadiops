@@ -572,7 +572,7 @@ async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [
 
 // Satu putaran: muat cermin sesuai daftar, siapkan GAS, jalankan kerja. Kembalikan { L, cermin, nilai } atau
 // { belajar: true } bila sheet baru harus dimuat dulu.
-async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null, token = '' }, kerja) {
+async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null, token = '', izinkanRpc = true }, kerja) {
   const { semua, versiSheet, meta } = info || await infoCermin(env, p.skema);
   const perAksi = (p.gas.sheet_per_aksi && Array.isArray(p.gas.sheet_per_aksi[kunci])) ? p.gas.sheet_per_aksi[kunci] : [];
   const perlu = himpunan(PERLU, kunci, [...(p.gas.sheet_dasar || []), ...perAksi]);
@@ -588,7 +588,7 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
   const rpcKhusus = aturRpc ? (typeof aturRpc === 'string' ? aturRpc : aturRpc.rpc) : null;
   const rpcMintaToken = Boolean(aturRpc && typeof aturRpc === 'object' && aturRpc.token);
   const tidakDimuatRpc = [...new Set([...tidakDimuat, ...(p.gas.sheet_tidak_dimuat || [])])];
-  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, {
+  const cermin = (izinkanRpc && rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, {
     semua,
     tidakDimuat: tidakDimuatRpc,
     p_token: rpcMintaToken ? token : null,
@@ -650,7 +650,7 @@ async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = nul
   for (let ulang = 1; ulang <= ULANG_MUAT + COBA_TULIS; ulang++) {
     let h;
     try {
-      h = await putaran(env, p, url, kunci, { jarang, pemicu, info }, kerja);
+      h = await putaran(env, p, url, kunci, { jarang, pemicu, info, izinkanRpc: false }, kerja);
     } catch (e) {
       return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, coba: ulang };
     }
