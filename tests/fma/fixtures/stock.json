@@ -1,0 +1,10 @@
+{
+  "s": true,
+  "d": {
+    "itemNo": "SOLAR",
+    "warehouseStock": [
+      { "warehouseName": "Tangki Utama", "quantity": 9500 },
+      { "warehouseName": "Fuel Truck 01", "quantity": 2800 }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "s": true,
+  "d": {
+    "database": {
+      "id": 12345,
+      "alias": "BUPR_DB",
+      "host": "https://zeus.accurate.id"
+    }
+  }
+}

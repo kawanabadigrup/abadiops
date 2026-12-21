@@ -1,0 +1,24 @@
+{
+  "s": true,
+  "d": {
+    "id": 7001,
+    "number": "RI.2026.12.0010",
+    "transDate": "17/12/2026",
+    "lastUpdate": "17/12/2026 09:30:00",
+    "statusName": "APPROVED",
+    "detailItem": [
+      {
+        "seq": 1,
+        "item": { "no": "SOLAR", "name": "Bio Solar" },
+        "warehouse": { "name": "Tangki Utama" },
+        "quantity": 5000
+      },
+      {
+        "seq": 2,
+        "item": { "no": "OLI-15W40", "name": "Oli Mesin" },
+        "warehouse": { "name": "Gudang Part" },
+        "quantity": 200
+      }
+    ]
+  }
+}

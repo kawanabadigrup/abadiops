@@ -1,0 +1,346 @@
+:root {
+  color-scheme: light only;
+  --fma-yellow: #F2B400;
+  --fma-yellow-soft: #FEF3C7;
+  --fma-steel: #1E2A30;
+  --fma-steel-muted: #526068;
+  --fma-concrete: #EDEFEA;
+  --fma-card: #FFFFFF;
+  --fma-border: #D5DBD3;
+  --fma-out: #2F6DB3;
+  --fma-in: #B57A00;
+
+  /* Status colors */
+  --st-abu-bg: #E5E7EB;
+  --st-abu-fg: #374151;
+  --st-kuning-bg: #FEF3C7;
+  --st-kuning-fg: #92400E;
+  --st-hijau-bg: #D1FAE5;
+  --st-hijau-fg: #065F46;
+  --st-merah-bg: #FEE2E2;
+  --st-merah-fg: #991B1B;
+  --st-oranye-bg: #FFEDD5;
+  --st-oranye-fg: #9A3412;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--fma-concrete);
+  color: var(--fma-steel);
+  font-family: 'Barlow', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.font-num {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-plate {
+  font-family: 'Russo One', sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.app-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--fma-concrete);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  user-select: none;
+}
+
+.btn {
+  min-height: 48px;
+  border-radius: 12px;
+  border: none;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  user-select: none;
+  transition: transform 0.08s ease, opacity 0.12s ease;
+}
+
+@keyframes fmaSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.slide-pane {
+  animation: fmaSlideIn 0.18s ease-out;
+}
+
+.step-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.step-pill {
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  border: 1px solid var(--fma-border);
+  background: #F8FAFC;
+  color: var(--fma-steel-muted);
+  user-select: none;
+}
+
+.step-pill.active {
+  background: var(--fma-yellow);
+  border-color: var(--fma-steel);
+  color: var(--fma-steel);
+}
+
+.step-pill.done {
+  background: #D1FAE5;
+  border-color: #10B981;
+  color: #065F46;
+}
+
+.card {
+  background: var(--fma-card);
+  border: 1px solid var(--fma-border);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.card-dark {
+  background: var(--fma-steel);
+  color: #FFFFFF;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--fma-yellow);
+  color: var(--fma-steel);
+}
+
+.btn-dark {
+  background: var(--fma-steel);
+  color: #FFFFFF;
+}
+
+.btn-outline {
+  background: #FFFFFF;
+  color: var(--fma-steel);
+  border: 2px solid var(--fma-border);
+}
+
+.btn-warning {
+  background: #EA580C;
+  color: #FFFFFF;
+}
+
+.btn-danger {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.btn-success {
+  background: #059669;
+  color: #FFFFFF;
+}
+
+.btn-sm {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.status-belum_terkirim {
+  background: var(--st-abu-bg);
+  color: var(--st-abu-fg);
+}
+
+.status-menunggu {
+  background: var(--st-kuning-bg);
+  color: var(--st-kuning-fg);
+}
+
+.status-disetujui,
+.status-masuk_accurate {
+  background: var(--st-hijau-bg);
+  color: var(--st-hijau-fg);
+}
+
+.status-ditolak,
+.status-gagal {
+  background: var(--st-merah-bg);
+  color: var(--st-merah-fg);
+}
+
+.status-peringatan {
+  background: var(--st-oranye-bg);
+  color: var(--st-oranye-fg);
+}
+
+.status-dibatalkan {
+  background: #E5E7EB;
+  color: #4B5563;
+}
+
+.filter-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--fma-border);
+  background: #FFFFFF;
+  color: var(--fma-steel);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--fma-steel);
+  color: #FFFFFF;
+  border-color: var(--fma-steel);
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10B981;
+  transition: width 0.2s ease;
+}
+
+.progress-fill.low {
+  background: #EA580C;
+}
+
+.checkbox-hit {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.bottom-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: #FFFFFF;
+  border-top: 2px solid var(--fma-border);
+  display: grid;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  gap: 4px;
+}
+
+.bottom-nav-btn {
+  min-height: 52px;
+  border: none;
+  background: transparent;
+  color: var(--fma-steel-muted);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+}
+
+.bottom-nav-btn.active {
+  background: var(--fma-yellow-soft);
+  color: var(--fma-steel);
+}
+
+.nav-badge {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  background: #DC2626;
+  color: #FFFFFF;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+}
