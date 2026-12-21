@@ -16,7 +16,7 @@ export interface AppMetaEntry {
   value: string;
 }
 
-const DEMO_SEED_KEY = 'demo_seeded_v1';
+const DEMO_SEED_KEY = 'demo_seeded_v2_empty';
 
 class FmaDatabase extends Dexie {
   outbox!: Table<OutboxIssue, string>;
@@ -112,10 +112,8 @@ export interface DemoDataSnapshot {
 
 export async function ensureSeededDemoData(): Promise<DemoDataSnapshot> {
   const seededFlag = await fmaDb.appMeta.get(DEMO_SEED_KEY);
-  const existingCount = await fmaDb.outbox.count();
 
-  if (!seededFlag && existingCount === 0) {
-    const initialIssues = buildInitialDummyIssues();
+  if (!seededFlag) {
     await fmaDb.transaction(
       'rw',
       fmaDb.outbox,
@@ -123,7 +121,7 @@ export async function ensureSeededDemoData(): Promise<DemoDataSnapshot> {
       fmaDb.cachedWarehouses,
       fmaDb.appMeta,
       async () => {
-        await fmaDb.outbox.bulkPut(initialIssues);
+        await fmaDb.outbox.clear();
         await fmaDb.cachedUnits.bulkPut(DUMMY_UNITS);
         await fmaDb.cachedWarehouses.bulkPut(DUMMY_WAREHOUSES);
         await fmaDb.appMeta.put({ key: DEMO_SEED_KEY, value: new Date().toISOString() });
@@ -146,11 +144,12 @@ export async function ensureSeededDemoData(): Promise<DemoDataSnapshot> {
   if (cachedWarehouses.length === 0) {
     await fmaDb.cachedWarehouses.bulkPut(warehouses);
   }
-  if (!seededFlag) {
-    await fmaDb.appMeta.put({ key: DEMO_SEED_KEY, value: new Date().toISOString() });
-  }
 
   return { issues, units, warehouses };
+}
+
+export async function clearAllIssues(): Promise<void> {
+  await fmaDb.outbox.clear();
 }
 
 export async function resetDemoData(): Promise<DemoDataSnapshot> {

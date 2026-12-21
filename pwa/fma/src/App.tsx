@@ -1,12 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, CheckCircle2, ClipboardCheck, Fuel, History, LayoutDashboard } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3, CheckCircle2, ClipboardCheck, Fuel, History, LayoutDashboard, Monitor, Settings, X } from 'lucide-react';
+import {
+  apiApproveIssue,
+  apiBulkApprove,
+  apiCancelIssue,
+  apiGetMe,
+  apiGetRefs,
+  apiListIssues,
+  apiLogin,
+  apiRejectIssue,
+  apiRetrySync,
+  apiSubmitIssue,
+  clearStoredToken,
+  fetchApiHealth,
+  getStoredSession,
+  getStoredToken,
+} from './api/fmaApi';
 import { DUMMY_UNITS, DUMMY_WAREHOUSES } from './data/dummy';
 import {
   bulkUpdateFuelIssues,
   ensureSeededDemoData,
   listOutboxIssues,
   queueFuelIssue,
-  resetDemoData,
   saveCachedUnits,
   saveCachedWarehouses,
   saveUserSession,
@@ -32,6 +47,9 @@ import { L7Monitor } from './screens/L7Monitor';
 import { L8Beranda } from './screens/L8Beranda';
 import { L9Approval } from './screens/L9Approval';
 import { L10PeriksaKoreksi } from './screens/L10PeriksaKoreksi';
+import { L11Admin } from './screens/L11Admin';
+import { DesktopShell } from './desktop/DesktopShell';
+import { useDeviceMode } from './hooks/useDeviceMode';
 import type {
   FuelIssueDraft,
   FuelWarehouse,
@@ -41,7 +59,7 @@ import type {
   UserProfile,
 } from './types/fma';
 
-type NavTab = 'beranda' | 'isi' | 'approval' | 'riwayat' | 'monitor';
+type NavTab = 'beranda' | 'isi' | 'approval' | 'riwayat' | 'monitor' | 'admin';
 
 function adjustWarehouseStocks(
   warehouses: FuelWarehouse[],
@@ -58,11 +76,15 @@ function adjustWarehouseStocks(
 }
 
 export function App() {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>('isi');
+  const [user, setUser] = useState<UserProfile | null>(() => getStoredSession()?.profile ?? null);
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const saved = getStoredSession()?.profile;
+    return saved && isSupervisorFuelRole(saved.role) ? 'beranda' : 'isi';
+  });
   const [draft, setDraft] = useState<FuelIssueDraft | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [savedToast, setSavedToast] = useState<{ label: string; kind: 'success' | 'error' } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const [detailIssueId, setDetailIssueId] = useState<string | null>(null);
   const [reviewIssueId, setReviewIssueId] = useState<string | null>(null);
@@ -71,6 +93,9 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [apiLive, setApiLive] = useState(false);
+  const [hasAccurate, setHasAccurate] = useState(false);
+  const { isDesktopViewport, effectiveMode, setModePreference } = useDeviceMode();
   const [warehouses, setWarehouses] = useState<FuelWarehouse[]>(DUMMY_WAREHOUSES);
   const [units, setUnits] = useState<HeavyUnit[]>(DUMMY_UNITS);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(DUMMY_WAREHOUSES[0].id);
@@ -81,18 +106,61 @@ export function App() {
     setIssues(list);
   }, []);
 
+  const refreshLiveData = useCallback(async () => {
+    const refs = await apiGetRefs();
+    const serverIssues = await apiListIssues(refs.units, refs.warehouses, { limit: 200 });
+    const localPending = (await listOutboxIssues()).filter((i) => i.status === 'belum_terkirim');
+    const serverIds = new Set(serverIssues.map((i) => i.id));
+    const merged = [...localPending.filter((i) => !serverIds.has(i.id)), ...serverIssues].sort(
+      (a, b) => Date.parse(b.filledAt) - Date.parse(a.filledAt)
+    );
+    setUnits(refs.units);
+    setWarehouses(refs.warehouses);
+    setIssues(merged);
+    await Promise.all([
+      saveCachedUnits(refs.units),
+      saveCachedWarehouses(refs.warehouses),
+    ]);
+    return refs;
+  }, []);
+
   useEffect(() => {
     let active = true;
-    ensureSeededDemoData().then((snap) => {
+    (async () => {
+      const snap = await ensureSeededDemoData();
       if (!active) return;
       setIssues(snap.issues);
       setUnits(snap.units);
       setWarehouses(snap.warehouses);
-    });
+
+      const health = await fetchApiHealth();
+      if (!active) return;
+      const live = Boolean(health?.ok && health?.hasSupabase);
+      setApiLive(live);
+      setHasAccurate(Boolean(health?.hasAccurate));
+
+      if (live && getStoredToken()) {
+        try {
+          const { profile } = await apiGetMe();
+          if (!active) return;
+          const refs = await refreshLiveData();
+          if (!active) return;
+          setUser(profile);
+          setSelectedWarehouseId((prev) => profile.defaultWarehouseId || prev || refs.warehouses[0]?.id || '');
+        } catch (err) {
+          const status = (err as { status?: number })?.status;
+          // Hanya keluarkan sesi jika server menolak auth (401/403), JANGAN saat offline/gangguan jaringan
+          if (status === 401 || status === 403) {
+            clearStoredToken();
+            if (active) setUser(null);
+          }
+        }
+      }
+    })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshLiveData]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -117,9 +185,23 @@ export function App() {
 
   const handleSyncNow = useCallback(async () => {
     if (!isOnline) return;
+    if (apiLive) {
+      const pending = (await listOutboxIssues()).filter((i) => i.status === 'belum_terkirim');
+      let sent = 0;
+      for (const item of pending) {
+        try {
+          await apiSubmitIssue(item);
+          sent++;
+        } catch {
+          // biarkan di outbox untuk dicoba ulang
+        }
+      }
+      if (sent > 0) await refreshLiveData();
+      return;
+    }
     const n = await syncPendingOutbox();
     if (n > 0) await reloadOutbox();
-  }, [isOnline, reloadOutbox]);
+  }, [apiLive, isOnline, refreshLiveData, reloadOutbox]);
 
   useEffect(() => {
     if (isOnline) {
@@ -136,23 +218,47 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [isOnline, pendingOutboxCount, handleSyncNow]);
 
-  const showToast = useCallback((label: string) => {
-    setSavedToast(label);
-    window.setTimeout(() => setSavedToast(null), 1500);
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setSavedToast(null);
   }, []);
 
-  const handleLogin = async (profile: UserProfile) => {
+  const showToast = useCallback((label: string, explicitKind?: 'success' | 'error') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    const inferredError =
+      /\b(gagal|error|belum dikonfigurasi|belum diatur|tidak ditemukan|tidak valid|wajib|kedaluwarsa|unauthorized|forbidden)\b/i.test(
+        label
+      );
+    const kind: 'success' | 'error' = explicitKind ?? (inferredError ? 'error' : 'success');
+    const duration = kind === 'error' ? 5000 : 1500;
+    setSavedToast({ label, kind });
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setSavedToast(null);
+    }, duration);
+  }, []);
+
+  const handleLiveLogin = async (username: string, password: string) => {
+    const { profile } = await apiLogin(username, password);
+    const refs = await refreshLiveData();
     setUser(profile);
-    setSelectedWarehouseId(profile.defaultWarehouseId);
+    setSelectedWarehouseId(profile.defaultWarehouseId || refs.warehouses[0]?.id || '');
     setActiveTab(isSupervisorFuelRole(profile.role) ? 'beranda' : 'isi');
     setDraft(null);
     setConfirming(false);
     setDetailIssueId(null);
     setReviewIssueId(null);
-    await saveUserSession(profile, profile.defaultWarehouseId);
+    await saveUserSession(profile, profile.defaultWarehouseId || refs.warehouses[0]?.id || '');
   };
 
   const handleLogout = () => {
+    clearStoredToken();
     setUser(null);
     setDraft(null);
     setConfirming(false);
@@ -178,6 +284,23 @@ export function App() {
   };
 
   const handleSaveIssue = async (issue: OutboxIssue) => {
+    if (apiLive && isOnline) {
+      try {
+        await apiSubmitIssue(issue);
+        await refreshLiveData();
+        setConfirming(false);
+        setDraft(null);
+        showToast('Terkirim ke API');
+        return;
+      } catch (err) {
+        await queueFuelIssue({ ...issue, syncError: err instanceof Error ? err.message : undefined });
+        await reloadOutbox();
+        setConfirming(false);
+        setDraft(null);
+        showToast('Tersimpan di antrean HP');
+        return;
+      }
+    }
     await queueFuelIssue(issue);
     const nextUnits = units.map((u) =>
       u.id === issue.unitId
@@ -200,6 +323,17 @@ export function App() {
 
   const handleSingleApprove = async (issueId: string) => {
     if (!user) return;
+    if (apiLive && isOnline) {
+      try {
+        await apiApproveIssue(issueId);
+        await refreshLiveData();
+        if (reviewIssueId === issueId) setReviewIssueId(null);
+        showToast('Disetujui');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal approve', 'error');
+      }
+      return;
+    }
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const updated = applySingleApprove(target, user);
@@ -213,6 +347,16 @@ export function App() {
 
   const handleBulkApprove = async (issueIds: string[]) => {
     if (!user) return;
+    if (apiLive && isOnline) {
+      try {
+        const count = await apiBulkApprove(issueIds);
+        await refreshLiveData();
+        showToast(`${count} disetujui`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal approve massal', 'error');
+      }
+      return;
+    }
     const { updated, approvedIds } = applyBulkApprove(issues, issueIds, user);
     if (approvedIds.length === 0) return;
     const approvedSet = new Set(approvedIds);
@@ -233,6 +377,23 @@ export function App() {
     }
   ) => {
     if (!user) return;
+    if (apiLive && isOnline && params.approveAfter) {
+      try {
+        await apiApproveIssue(issueId, {
+          warehouse_id: params.warehouseId,
+          liter: params.liter,
+          hm: params.hm,
+          notes: params.notes,
+          correction_reason: params.reason,
+        });
+        await refreshLiveData();
+        setReviewIssueId(null);
+        showToast('Dikoreksi & Disetujui');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal koreksi', 'error');
+      }
+      return;
+    }
     const target = issues.find((i) => i.id === issueId);
     const unit = target ? units.find((u) => u.id === target.unitId) : undefined;
     const targetWarehouse = warehouses.find((w) => w.id === params.warehouseId);
@@ -274,6 +435,17 @@ export function App() {
 
   const handleRejectIssue = async (issueId: string, reason: string) => {
     if (!user) return;
+    if (apiLive && isOnline) {
+      try {
+        await apiRejectIssue(issueId, reason);
+        await refreshLiveData();
+        setReviewIssueId(null);
+        showToast('Ditolak');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal menolak', 'error');
+      }
+      return;
+    }
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const updated = applyReject(target, reason, user);
@@ -288,6 +460,16 @@ export function App() {
 
   const handleCancelIssue = async (issueId: string, reason: string) => {
     if (!user) return;
+    if (apiLive && isOnline) {
+      try {
+        await apiCancelIssue(issueId, reason);
+        await refreshLiveData();
+        showToast('Dibatalkan');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal membatalkan', 'error');
+      }
+      return;
+    }
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const updated = applyCancel(target, reason, user);
@@ -301,6 +483,16 @@ export function App() {
 
   const handleRetryAccurate = async (issueId: string) => {
     if (!user || !isOnline) return;
+    if (apiLive) {
+      try {
+        await apiRetrySync(issueId);
+        await refreshLiveData();
+        showToast('Dijadwalkan ulang');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal kirim ulang', 'error');
+      }
+      return;
+    }
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const updated = applyRetryAccurate(target, user);
@@ -323,18 +515,6 @@ export function App() {
     setActiveTab('isi');
   };
 
-  const handleResetDemo = async () => {
-    const snap = await resetDemoData();
-    setIssues(snap.issues);
-    setUnits(snap.units);
-    setWarehouses(snap.warehouses);
-    setDraft(null);
-    setConfirming(false);
-    setDetailIssueId(null);
-    setReviewIssueId(null);
-    showToast('Data demo direset');
-  };
-
   const isSupervisorFuel = user ? isSupervisorFuelRole(user.role) : false;
   const canFillFuel = user ? user.role !== 'admin' : false;
 
@@ -349,53 +529,124 @@ export function App() {
 
   if (!user) {
     return (
-      <div className="app-shell">
-        <L1Masuk
-          onLogin={handleLogin}
-          pendingOutboxCount={pendingOutboxCount}
-          onResetDemo={handleResetDemo}
-        />
+      <div className="login-page-shell">
+        <div className="login-page-inner">
+          <L1Masuk
+            onLiveLogin={handleLiveLogin}
+            pendingOutboxCount={pendingOutboxCount}
+          />
+        </div>
       </div>
+    );
+  }
+
+  const toastOverlay = savedToast && (
+    <div
+      onClick={dismissToast}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(30, 42, 48, 0.85)',
+        zIndex: 60,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        padding: '0 20px',
+        textAlign: 'center',
+        color: '#FFFFFF',
+        cursor: 'pointer',
+      }}
+    >
+      <div
+        style={{
+          width: 84,
+          height: 84,
+          borderRadius: '50%',
+          background: savedToast.kind === 'error' ? '#DC2626' : '#10B981',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {savedToast.kind === 'error' ? (
+          <X size={50} color="#FFFFFF" strokeWidth={2.75} />
+        ) : (
+          <CheckCircle2 size={50} color="#FFFFFF" />
+        )}
+      </div>
+      <div style={{ fontSize: 22, fontWeight: 800, maxWidth: 540 }}>{savedToast.label}</div>
+      <div style={{ fontSize: 13, color: '#CBD5E1' }}>
+        {savedToast.kind === 'error'
+          ? 'Ketuk layar untuk tutup · otomatis tertutup dalam 5 detik'
+          : 'Ketuk layar untuk lanjut'}
+      </div>
+    </div>
+  );
+
+  if (effectiveMode === 'desktop') {
+    return (
+      <>
+        {toastOverlay}
+        <DesktopShell
+          user={user}
+          apiLive={apiLive}
+          hasAccurate={hasAccurate}
+          isOnline={isOnline}
+          onToggleOnline={() => setIsOnline((v) => !v)}
+          units={units}
+          warehouses={warehouses}
+          issues={issues}
+          selectedWarehouseId={selectedWarehouseId}
+          onSelectWarehouse={handleSelectWarehouse}
+          pendingOutboxCount={pendingOutboxCount}
+          waitingApprovalCount={waitingApprovalCount}
+          refillPrefill={refillPrefill}
+          onSyncNow={handleSyncNow}
+          onLogout={handleLogout}
+          onSaveIssue={handleSaveIssue}
+          onSingleApprove={handleSingleApprove}
+          onBulkApprove={handleBulkApprove}
+          onSaveCorrection={handleSaveCorrection}
+          onRejectIssue={handleRejectIssue}
+          onCancelIssue={handleCancelIssue}
+          onRetryAccurate={handleRetryAccurate}
+          onRefillFromDetail={handleRefillFromDetail}
+          onUnitsChanged={persistUnits}
+          onWarehousesChanged={persistWarehouses}
+          onNotify={showToast}
+          onSetModePreference={setModePreference}
+        />
+      </>
     );
   }
 
   return (
     <div className="app-shell">
-      {/* Overlay centang Tersimpan 1,5 detik (ketuk untuk lewati) */}
-      {savedToast && (
-        <div
-          onClick={() => setSavedToast(null)}
+      {isDesktopViewport && (
+        <button
+          type="button"
+          onClick={() => setModePreference('desktop')}
           style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(30, 42, 48, 0.85)',
-            zIndex: 60,
+            border: 'none',
+            background: 'var(--fma-steel)',
+            color: '#FFFFFF',
+            fontSize: 12,
+            fontWeight: 700,
+            padding: '8px 12px',
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 12,
-            color: '#FFFFFF',
+            gap: 6,
             cursor: 'pointer',
           }}
         >
-          <div
-            style={{
-              width: 84,
-              height: 84,
-              borderRadius: '50%',
-              background: '#10B981',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <CheckCircle2 size={50} color="#FFFFFF" />
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>{savedToast}</div>
-          <div style={{ fontSize: 13, color: '#CBD5E1' }}>Ketuk layar untuk lanjut</div>
-        </div>
+          <Monitor size={14} /> Kembali ke Mode Desktop
+        </button>
       )}
+      {/* Overlay centang Tersimpan 1,5 detik (ketuk untuk lewati) */}
+      {toastOverlay}
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {reviewIssue ? (
@@ -475,6 +726,15 @@ export function App() {
             onSyncNow={handleSyncNow}
             onSelectIssue={(id) => setDetailIssueId(id)}
           />
+        ) : activeTab === 'admin' && user.role === 'admin' ? (
+          <L11Admin
+            apiLive={apiLive}
+            units={units}
+            warehouses={warehouses}
+            onUnitsChanged={persistUnits}
+            onWarehousesChanged={persistWarehouses}
+            onNotify={showToast}
+          />
         ) : (
           <L7Monitor
             units={units}
@@ -492,11 +752,13 @@ export function App() {
         className="bottom-nav"
         style={{
           gridTemplateColumns:
-            isSupervisorFuel && canFillFuel
+            user.role === 'admin'
               ? 'repeat(5, 1fr)'
-              : isSupervisorFuel
-                ? 'repeat(4, 1fr)'
-                : 'repeat(3, 1fr)',
+              : isSupervisorFuel && canFillFuel
+                ? 'repeat(5, 1fr)'
+                : isSupervisorFuel
+                  ? 'repeat(4, 1fr)'
+                  : 'repeat(3, 1fr)',
         }}
       >
         {isSupervisorFuel && (
@@ -550,6 +812,17 @@ export function App() {
           <BarChart3 size={20} />
           <span>Monitor</span>
         </button>
+
+        {user.role === 'admin' && (
+          <button
+            type="button"
+            className={`bottom-nav-btn ${activeTab === 'admin' && !detailIssue && !reviewIssue ? 'active' : ''}`}
+            onClick={() => navigateTab('admin')}
+          >
+            <Settings size={20} />
+            <span>Admin</span>
+          </button>
+        )}
       </nav>
     </div>
   );

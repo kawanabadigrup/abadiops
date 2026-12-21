@@ -1,36 +1,35 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Fuel, Lock, LogIn, RotateCcw, User } from 'lucide-react';
-import { DUMMY_DEMO_PASSWORD, DUMMY_USERS, ROLE_DESCRIPTIONS, ROLE_LABELS, SITE_NAME } from '../data/dummy';
-import type { UserProfile } from '../types/fma';
+import { useState, type FormEvent } from 'react';
+import { Fuel, Lock, LogIn, User } from 'lucide-react';
 
 interface L1MasukProps {
-  onLogin: (user: UserProfile) => void;
+  onLiveLogin: (username: string, password: string) => Promise<void>;
   pendingOutboxCount: number;
-  onResetDemo?: () => void;
 }
 
-export function L1Masuk({ onLogin, pendingOutboxCount, onResetDemo }: L1MasukProps) {
-  const [username, setUsername] = useState('budi.fuel');
+export function L1Masuk({
+  onLiveLogin,
+  pendingOutboxCount,
+}: L1MasukProps) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const matchedUser = useMemo(
-    () => DUMMY_USERS.find((u) => u.username.toLowerCase() === username.trim().toLowerCase()) || null,
-    [username]
-  );
-
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!matchedUser) {
-      setError('Nama pengguna tidak ditemukan. Pilih salah satu akun demo di bawah.');
+    if (!username.trim() || !password) {
+      setError('Username dan PIN/password wajib diisi.');
       return;
     }
-    if (matchedUser.requiresPassword && password.trim() !== DUMMY_DEMO_PASSWORD) {
-      setError(`Password salah untuk peran ${ROLE_LABELS[matchedUser.role]} (demo: ${DUMMY_DEMO_PASSWORD}).`);
-      return;
+    setSubmitting(true);
+    try {
+      await onLiveLogin(username.trim(), password);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal masuk ke server.');
+    } finally {
+      setSubmitting(false);
     }
-    onLogin(matchedUser);
   };
 
   return (
@@ -56,7 +55,7 @@ export function L1Masuk({ onLogin, pendingOutboxCount, onResetDemo }: L1MasukPro
           FMA
         </div>
         <div style={{ fontSize: 13, color: '#CBD5E1', fontWeight: 600 }}>
-          Fuel Management App · {SITE_NAME}
+          Fuel Management App · Site BUPR
         </div>
       </div>
 
@@ -85,7 +84,7 @@ export function L1Masuk({ onLogin, pendingOutboxCount, onResetDemo }: L1MasukPro
                 setUsername(e.target.value);
                 setError('');
               }}
-              placeholder="Contoh: budi.fuel"
+              placeholder="Masukkan username"
               style={{
                 width: '100%',
                 minHeight: 48,
@@ -99,55 +98,33 @@ export function L1Masuk({ onLogin, pendingOutboxCount, onResetDemo }: L1MasukPro
           </div>
         </div>
 
-        {matchedUser && (
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '1px solid var(--fma-border)',
-              borderRadius: 10,
-              padding: '10px 12px',
-            }}
-          >
-            <div style={{ fontSize: 14, fontWeight: 700 }}>
-              {matchedUser.name}{' '}
-              <span className="status-badge status-menunggu" style={{ marginLeft: 6 }}>
-                {ROLE_LABELS[matchedUser.role]}
-              </span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--fma-steel-muted)', marginTop: 4 }}>
-              {ROLE_DESCRIPTIONS[matchedUser.role]}
-            </div>
+        <div>
+          <label htmlFor="fma-password" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+            PIN / Password
+          </label>
+          <div style={{ position: 'relative' }}>
+            <Lock size={18} style={{ position: 'absolute', left: 12, top: 15, color: 'var(--fma-steel-muted)' }} />
+            <input
+              id="fma-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError('');
+              }}
+              placeholder="Masukkan PIN / password"
+              style={{
+                width: '100%',
+                minHeight: 48,
+                padding: '0 12px 0 38px',
+                borderRadius: 10,
+                border: '2px solid var(--fma-border)',
+                fontSize: 16,
+              }}
+            />
           </div>
-        )}
-
-        {matchedUser?.requiresPassword && (
-          <div>
-            <label htmlFor="fma-password" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-              Password ({ROLE_LABELS[matchedUser.role]})
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={18} style={{ position: 'absolute', left: 12, top: 15, color: 'var(--fma-steel-muted)' }} />
-              <input
-                id="fma-password"
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError('');
-                }}
-                placeholder={`Password demo: ${DUMMY_DEMO_PASSWORD}`}
-                style={{
-                  width: '100%',
-                  minHeight: 48,
-                  padding: '0 12px 0 38px',
-                  borderRadius: 10,
-                  border: '2px solid var(--fma-border)',
-                  fontSize: 16,
-                }}
-              />
-            </div>
-          </div>
-        )}
+        </div>
 
         {error && (
           <div className="status-badge status-ditolak" style={{ borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>
@@ -155,61 +132,11 @@ export function L1Masuk({ onLogin, pendingOutboxCount, onResetDemo }: L1MasukPro
           </div>
         )}
 
-        <button type="submit" className="btn btn-primary" style={{ width: '100%', fontSize: 17 }}>
+        <button type="submit" className="btn btn-primary" disabled={submitting} style={{ width: '100%', fontSize: 17 }}>
           <LogIn size={20} />
-          Masuk
+          {submitting ? 'Memeriksa...' : 'Masuk'}
         </button>
       </form>
-
-      {/* Akun Demo Cepat */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fma-steel-muted)', textTransform: 'uppercase' }}>
-          Pilih Cepat Akun Demo (5 Peran)
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {DUMMY_USERS.map((u) => {
-            const active = matchedUser?.username === u.username;
-            return (
-              <button
-                key={u.username}
-                type="button"
-                onClick={() => {
-                  setUsername(u.username);
-                  setPassword(u.requiresPassword ? DUMMY_DEMO_PASSWORD : '');
-                  setError('');
-                }}
-                className="touch-target"
-                style={{
-                  textAlign: 'left',
-                  padding: '8px 10px',
-                  borderRadius: 10,
-                  border: active ? '2px solid var(--fma-yellow)' : '1px solid var(--fma-border)',
-                  background: active ? 'var(--fma-yellow-soft)' : '#FFFFFF',
-                  cursor: 'pointer',
-                }}
-              >
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{u.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--fma-steel-muted)' }}>
-                  {ROLE_LABELS[u.role]}
-                  {u.requiresPassword ? ' · Sandi 1234' : ''}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {onResetDemo && (
-          <button
-            type="button"
-            onClick={onResetDemo}
-            className="btn btn-outline btn-sm"
-            style={{ marginTop: 4 }}
-          >
-            <RotateCcw size={14} />
-            Reset Data Demo
-          </button>
-        )}
-      </div>
     </div>
   );
 }

@@ -12,6 +12,66 @@ Formatnya:
 
 ---
 
+### 2026-12-21 · Raka (+ Antigravity) · fma (`pwa/fma/`, `docs/fma/`) — toast error merah, data dummy `schema fma`, dan panduan Accurate
+- Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR maupun melakukan deploy MAR):
+  1. Toast notifikasi di `pwa/fma/src/App.tsx`: error otomatis tampil lingkaran merah (`#DC2626`) + ikon silang (`X`) + auto-close 5 detik (sukses tetap hijau centang 1,5 detik). Diverifikasi `tsc --noEmit`, `npm test` (22/22), `vite build`, dan di-deploy ke `abadiops-fma` (Version ID `229563e3-6929-422f-afb4-2937d3674701`, live HTTP 200).
+  2. Isi data dummy uji di `schema fma` Gedung 1 via PostgREST (`2` gudang, `8` unit, `3` Receive Item, `10` transaksi termasuk `menunggu_l1`, anomali, `failed`, `ditolak`, `3` `sync_log`, `9` `accurate_refs`; akun `admin` & `raka` tetap utuh).
+  3. Pasang secret `ACCURATE_API_SECRET` di Worker `abadiops-fma` (tidak pernah ditulis ke repo/dokumen). `ACCURATE_API_TOKEN` menunggu instalasi App Key oleh Administrator Database BUPR di Accurate Online.
+  4. Perbarui `docs/fma/CARA-AMBIL-API-ACCURATE.md` dan tambah panduan ramah awam `docs/fma/PANDUAN-ADMIN-ACCURATE-AWAM.md` (termasuk cara memasukkan API Token / API Key ke Cloudflare Dashboard & terminal).
+- Belum selesai / berikutnya: `ACCURATE_API_TOKEN` dari Admin Database BUPR Accurate Online, lalu tes koneksi di **K8 · Accurate**.
+
+### 2026-12-21 · Raka (+ Antigravity) · fma (`workers/fma/`, `pwa/fma/`, `scalar-docs/`) — Tampilan Desktop Auto-Deteksi (`K1–K8`) & API Pendukung
+- Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR):
+  1. Backend `workers/fma/`: perluas `PATCH /api/admin/settings` (`branch_name`, `project_no`, `ia_number_prefix`, `hm_tolerance`, `sync_enabled`, `ri_start_date`), tambah `GET /api/receipts` (khusus `pengawas_fuel` & `admin`) dan `GET /api/admin/sync-logs` (khusus `admin`). Sinkronkan OpenAPI 3.1 (`workers/fma/src/openapi.js`, `scalar-docs/openapi/fma.openapi.json` → **31 path**).
+  2. Hook & utilitas `pwa/fma/`: tambah `src/hooks/useDeviceMode.ts` (auto-deteksi `min-width: 960px` + preferensi manual `fma_ui_mode`), `src/domain/csv.ts` (CSV UTF-8 BOM + parser TSV copy-paste Excel), dan klien API baru di `src/api/fmaApi.ts` (`receipts`, `sync-logs`, `accurate/*`, `sync/run`, raw admin units/warehouses).
+  3. UI Desktop `pwa/fma/src/desktop/`: tambah `DesktopShell.tsx`, `K1Dasbor.tsx`, `K2LaporanUnit.tsx`, `K3Transaksi.tsx`, `K4StokRi.tsx`, `K5MasterUnit.tsx`, `K6Gudang.tsx`, `K7Pengguna.tsx`, `K8PengaturanAccurate.tsx`, gaya desktop di `src/styles/fma.css`, dan integrasi auto-switch di `src/App.tsx` (mode mobile tetap utuh `< 960px`).
+  4. Verifikasi: `node --check` OK, `workers/fma` `npm test` **16/16 lulus**, `pwa/fma` `tsc --noEmit` exit `0`, `npm test` **22/22 lulus**, `vite build` exit `0`.
+  5. Deploy `abadiops-fma` → Version ID `b258eba7-b587-4508-8e19-b6bca4420e18`.
+- Belum selesai / berikutnya: perubahan lokal modul FMA belum di-commit/push ke `main` & `staging`; integrasi live Accurate Online menunggu secret `ACCURATE_API_TOKEN` & `ACCURATE_API_SECRET`.
+
+### 2026-12-21 · Raka (+ Antigravity) · bersama — deploy ulang 5 Worker produksi MAR dari kode terbaru
+- Berubah (seluruhnya dengan `--env=""`, tanpa mengubah saklar maupun secret):
+  - `abadiops-kmb` (`kmbtra.abadiops.com`) → Version ID `13445132-2bb7-4540-ae38-8a524d9476d7`
+  - `abadiops-kmbbupr` (`kmbbupr.abadiops.com`) → Version ID `807f8a22-5127-4f80-8eba-70e8c83c644b`
+  - `abadiops-porject-kmb` (`kmbprojek.abadiops.com`) → Version ID `a6a7a899-3bfe-40b7-941b-bf3360794a1b`
+  - `abadiops-sum` (`sum.abadiops.com`) → Version ID `7d1dbb15-8b1d-40ad-b739-c199a63317c6`
+  - `abadiops-pintu` (`abadiops.com`) → Version ID `1c9d6d2d-b01c-42f3-84da-dd2a26ac3a45`
+- Verifikasi live: kelima endpoint (`https://abadiops.com/` + keempat `/api/sehat`) mengembalikan **HTTP 200** dengan `saklar: "supabase"` dan `supabase_configured: true`.
+- Catatan: perubahan lokal modul FMA masih belum di-commit/push ke `main` & `staging`.
+
+### 2026-12-21 · Raka (+ Antigravity) · fma (`db/fma/`, `workers/fma/`) — pasang schema `fma` di Supabase Gedung 1 & aktifkan `hasSupabase: true`
+- Berubah (terisolasi penuh di `schema fma`, tidak menyentuh 4 schema MAR):
+  1. Terapkan `db/fma/001`–`004` ke Supabase Gedung 1 (10 tabel kosong + singleton `fma.app_settings` `site_code='BUPR'`). Verifikasi jumlah tabel MAR tetap identik (`kmb=34`, `kmb_projek=29`, `kmbbupr=29`, `sum=24`).
+  2. Buat 1 akun admin awal (`username='admin'`, email internal `admin@fma.abadiops.internal`, role `admin`). Sandi awal diserahkan langsung ke user, tidak dicatat di repo.
+  3. Set `SUPABASE_URL` di `workers/fma/wrangler.toml`, unggah secret `SUPABASE_SECRET_KEY`, dan deploy `abadiops-fma` (Version ID `0b8ae5c5-9111-4c39-9547-9a79ef24ad25`).
+  4. Verifikasi live `/api/sehat`: `{"ok":true,"service":"abadiops-fma","site":"BUPR","hasSupabase":true,"hasAccurate":false}`.
+- Belum selesai / berikutnya: tambahkan `fma` ke **Exposed schemas** di Supabase Dashboard (`Project Settings → API`) agar PostgREST tidak mengembalikan `406 (PGRST106)` saat `/api/auth/login` membaca `fma.profiles`.
+
+### 2026-12-21 · Raka (+ Antigravity) · bersama — bersihkan 10 schema sisa latihan di Supabase Gedung 1
+- Berubah (sesuai pilihan user, hanya sisa rumah latihan yang Worker `*-latihan`-nya sudah dihapus 17 Des; schema produksi, `uji_*`, dan `cad_*` produksi tidak disentuh):
+  - Hapus 10 schema via `DROP SCHEMA ... CASCADE`: `latihan_kmb`, `latihan_sum`, `latihan_kmb_projek`, `latihan_kmbbupr`, `cad_latihan_sum_20261119_1820`, `cad_latihan_kmb_projek_20261117_0752`, `cad_latihan_kmb_projek_20261125_0507`, `cad_latihan_kmb_projek_20261116_1020`, `cad_latihan_kmbbupr_20261119_0420`, `cad_latihan_kmbbupr_20261116_1013`.
+  - Ukuran database Gedung 1 turun dari **1.969 MB → 1.422 MB** (hemat **547 MB**).
+  - Verifikasi: `0` schema `latihan_*`/`cad_latihan_*` tersisa; seluruh schema produksi (`kmb`, `sum`, `kmb_projek`, `kmbbupr`), `uji_*`, `cad_*` produksi, dan sistem (`public`, `auth`, `storage`, dll.) utuh 100%.
+
+### 2026-12-21 · Raka (+ Antigravity) · fma (`workers/fma/`, `pwa/fma/`, `scalar-docs/`) — Admin Master Data API, Halaman Admin `L11Admin`, Kosongkan Transaksi Demo, & Deploy
+- Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR):
+  1. Tambah API Admin Master Data di `workers/fma/src/routes/admin-master.js` (`GET/POST /api/admin/units`, `PATCH /api/admin/units/:id`, `GET/POST /api/admin/warehouses`, `PATCH /api/admin/warehouses/:id`, `GET/PATCH /api/admin/settings`) dilindungi `requireRole(['admin'])`, didaftarkan di `workers/fma/src/index.js`.
+  2. Perbarui OpenAPI 3.1 (`workers/fma/src/openapi.js`, `scalar-docs/openapi/fma.openapi.json` → **28 path**) dan `scalar-docs/pages/fma/api-reference.md`.
+  3. Kosongkan transaksi awal Mode Demo di `pwa/fma/src/db/fmaDb.ts` (`demo_seeded_v2_empty` + `clearAllIssues()`) agar transaksi baru mudah dipantau dari 0 (master unit & gudang contoh tetap tersedia).
+  4. Buat halaman admin `pwa/fma/src/screens/L11Admin.tsx` (sub-tab **Unit**, **Gudang**, **User**, **Atur** + tombol Kosongkan Transaksi, Muat Data Contoh, & tautan `/api/docs`), tambah helper client di `pwa/fma/src/api/fmaApi.ts`, dan pasang tab **Admin** untuk peran `admin` di `pwa/fma/src/App.tsx`.
+  5. Perluas `tests/fma/worker.test.ts` (**16/16 lulus**), verifikasi `pwa/fma` (**20/20 lulus**, `tsc --noEmit` & `vite build` lulus), root `typecheck` lulus, dan deploy `abadiops-fma` (Version ID `80a07ceb-4819-4c72-ba02-0cc4ee4412e1`). Keempat URL live HTTP 200 (`/`, `/api/sehat`, `/api/openapi.json` `paths=28`, `/api/docs`).
+- Belum selesai / berikutnya: terapkan SQL `db/fma/001`–`004` ke Supabase, set `SUPABASE_URL` & secrets Worker `abadiops-fma` (`SUPABASE_SECRET_KEY`, `ACCURATE_API_TOKEN`, `ACCURATE_API_SECRET`) agar beralih dari Mode Demo (IndexedDB browser) ke Live Supabase.
+
+### 2026-12-21 · Raka (+ Antigravity) · fma (`workers/fma/`, `pwa/fma/`, `scalar-docs/`) — REST API, Integrasi Frontend, Scalar `/api/docs`, & Deploy
+- Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR):
+  1. Perluas `workers/fma/src/supabase.js` dengan `authSignInWithPassword` dan `asUser(jwt)` serta sertakan `jwt` pada `workers/fma/src/auth.js` agar seluruh panggilan transaksi harian meneruskan Bearer JWT pengguna ke Supabase schema `fma` (`auth.uid()` & RLS native).
+  2. Tambah route REST API di `workers/fma/src/routes/`: `auth.js` (`POST /api/auth/login`, `GET /api/me`), `issues.js` (`GET/POST /api/issues`, `POST /api/issues/bulk-approve`, `GET /api/issues/:id`, `approve`, `reject`, `cancel`, `retry-sync`, `mark-synced`), dan `overview.js` (`GET /api/refs`, `GET /api/units/:id/presets`, `GET /api/dashboard`, `GET /api/monitoring`).
+  3. Tambah CORS preflight, `GET /api/openapi.json` (23 path OpenAPI 3.1), dan halaman interaktif Scalar `GET /api/docs` di `workers/fma/src/index.js` dari `workers/fma/src/openapi.js`.
+  4. Hubungkan frontend `pwa/fma/` ke API lewat `pwa/fma/src/api/fmaApi.ts`, `pwa/fma/src/screens/L1Masuk.tsx` (status koneksi + tautan `/api/docs` + mode login live/demo otomatis), dan `pwa/fma/src/App.tsx` (auto-restore sesi, refresh refs/issues, outbox flush, & fallback mode demo saat Supabase belum aktif).
+  5. Perbarui `scalar-docs/`: tambah `scalar-docs/openapi/fma.openapi.json`, `scalar-docs/pages/fma/api-reference.md`, dan daftarkan `/api-reference` di `scalar-docs/scalar.config.json`.
+  6. Perluas `tests/fma/worker.test.ts` (15/15 lulus), verifikasi `pwa/fma` (20/20 lulus, `tsc --noEmit` & `vite build` lulus), dan deploy `abadiops-fma` (Version ID `a48ee351-eaa2-41cd-b3d9-a0ae5fc41d53`). Keempat URL live diverifikasi HTTP 200 (`/`, `/api/sehat`, `/api/openapi.json`, `/api/docs`).
+- Belum selesai / berikutnya: terapkan SQL `db/fma/001`–`004` ke Supabase, set `SUPABASE_URL` & secrets Worker `abadiops-fma` (`SUPABASE_SECRET_KEY`, `ACCURATE_API_TOKEN`, `ACCURATE_API_SECRET`) agar otomatis beralih dari mode demo ke live Supabase.
+
 ### 2026-12-21 · Raka (+ Antigravity) · bersama — perbaiki CI & merge `staging` → `main`
 - Berubah:
   1. Perbaiki error `typecheck` dan uji root CI (`tsconfig.json`, `vitest.config.ts`, `src/app/api/gas/route.ts`, `tests/gasCachePersistence.test.ts`, `tests/kmbUiProjek.test.ts`, `tests/sumUiApproval.test.ts`, `tests/sumUiDashboard.test.ts`).

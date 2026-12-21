@@ -21,7 +21,7 @@ crons = ["* * * * *"]
 # - SUPABASE_SECRET_KEY
 # - ACCURATE_API_TOKEN
 # - ACCURATE_API_SECRET
-SUPABASE_URL = ""
+SUPABASE_URL = "https://sptgqsjgszwbreikxdph.supabase.co"
 
 [observability]
 enabled = true

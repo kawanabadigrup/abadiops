@@ -83,6 +83,11 @@
             "type": "page",
             "title": "HM Rules & 8 Anomalies",
             "filepath": "pages/fma/calculations-and-anomalies.md"
+          },
+          "/api-reference": {
+            "type": "page",
+            "title": "REST API & OpenAPI Reference",
+            "filepath": "pages/fma/api-reference.md"
           }
         }
       }

@@ -11,6 +11,40 @@ import {
   handlePreviewRi,
 } from './routes/accurate.js';
 import { handleAdminUsers } from './routes/admin-users.js';
+import {
+  handleAdminSettings,
+  handleAdminSyncLogs,
+  handleAdminUnits,
+  handleAdminWarehouses,
+} from './routes/admin-master.js';
+import { handleAuthLogin, handleAuthRefresh, handleGetMe } from './routes/auth.js';
+import { handleIssues } from './routes/issues.js';
+import {
+  handleDashboard,
+  handleGetReceipts,
+  handleGetRefs,
+  handleMonitoring,
+  handleUnitPresets,
+} from './routes/overview.js';
+import { FMA_OPENAPI_SPEC } from './openapi.js';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+function withCors(response) {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(CORS_HEADERS)) {
+    headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 export function getWibClock(epochMs = Date.now()) {
   const wib = new Date(epochMs + 7 * 3600 * 1000);
@@ -56,17 +90,51 @@ export function createWorkerHandler(deps = {}) {
     async fetch(request, env) {
       const url = new URL(request.url);
 
+      if (url.pathname.startsWith('/api/') && request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
       if (request.method === 'GET' && url.pathname === '/api/sehat') {
-        return Response.json(
-          {
-            ok: true,
-            service: 'abadiops-fma',
-            site: 'BUPR',
-            hasSupabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
-            hasAccurate: Boolean(env.ACCURATE_API_TOKEN && env.ACCURATE_API_SECRET),
-          },
-          { headers: { 'Cache-Control': 'no-store' } }
+        return withCors(
+          Response.json(
+            {
+              ok: true,
+              service: 'abadiops-fma',
+              site: 'BUPR',
+              hasSupabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
+              hasAccurate: Boolean(env.ACCURATE_API_TOKEN && env.ACCURATE_API_SECRET),
+            },
+            { headers: { 'Cache-Control': 'no-store' } }
+          )
         );
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/openapi.json') {
+        return withCors(
+          Response.json(FMA_OPENAPI_SPEC, { headers: { 'Cache-Control': 'no-store' } })
+        );
+      }
+
+      if (request.method === 'GET' && (url.pathname === '/api/docs' || url.pathname === '/api/docs/')) {
+        const html = `<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FMA API Docs — AbadiOps</title>
+  </head>
+  <body>
+    <script id="api-reference" data-url="/api/openapi.json"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  </body>
+</html>`;
+        return new Response(html, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        });
       }
 
       if (url.pathname.startsWith('/api/')) {
@@ -75,29 +143,71 @@ export function createWorkerHandler(deps = {}) {
         const clients = { supa, accurate };
 
         try {
+          if (request.method === 'POST' && url.pathname === '/api/auth/login') {
+            return withCors(await handleAuthLogin(request, env, clients));
+          }
+          if (request.method === 'POST' && url.pathname === '/api/auth/refresh') {
+            return withCors(await handleAuthRefresh(request, env, clients));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/me') {
+            return withCors(await handleGetMe(request, env, clients));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/refs') {
+            return withCors(await handleGetRefs(request, env, clients));
+          }
+          const presetMatch = url.pathname.match(/^\/api\/units\/([^/]+)\/presets$/);
+          if (request.method === 'GET' && presetMatch) {
+            return withCors(await handleUnitPresets(request, env, clients, decodeURIComponent(presetMatch[1])));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/dashboard') {
+            return withCors(await handleDashboard(request, env, clients));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/monitoring') {
+            return withCors(await handleMonitoring(request, env, clients));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/receipts') {
+            return withCors(await handleGetReceipts(request, env, clients));
+          }
+          if (url.pathname === '/api/issues' || url.pathname.startsWith('/api/issues/')) {
+            return withCors(await handleIssues(request, env, clients));
+          }
           if (request.method === 'POST' && url.pathname === '/api/sync/run') {
-            return await handleSyncRun(request, env, clients);
+            return withCors(await handleSyncRun(request, env, clients));
           }
           if (request.method === 'POST' && url.pathname === '/api/accurate/test') {
-            return await handleAccurateTest(request, env, clients);
+            return withCors(await handleAccurateTest(request, env, clients));
           }
           if (request.method === 'GET' && url.pathname === '/api/accurate/refs') {
-            return await handleAccurateRefs(request, env, clients);
+            return withCors(await handleAccurateRefs(request, env, clients));
           }
           if (request.method === 'POST' && url.pathname === '/api/accurate/preview-ia') {
-            return await handlePreviewIa(request, env, clients);
+            return withCors(await handlePreviewIa(request, env, clients));
           }
           if (request.method === 'POST' && url.pathname === '/api/accurate/preview-ri') {
-            return await handlePreviewRi(request, env, clients);
+            return withCors(await handlePreviewRi(request, env, clients));
           }
           if (url.pathname === '/api/admin/users' || url.pathname.startsWith('/api/admin/users/')) {
-            return await handleAdminUsers(request, env, clients);
+            return withCors(await handleAdminUsers(request, env, clients));
           }
-          return Response.json({ ok: false, error: 'Endpoint tidak ditemukan.' }, { status: 404 });
+          if (url.pathname === '/api/admin/units' || url.pathname.startsWith('/api/admin/units/')) {
+            return withCors(await handleAdminUnits(request, env, clients));
+          }
+          if (url.pathname === '/api/admin/warehouses' || url.pathname.startsWith('/api/admin/warehouses/')) {
+            return withCors(await handleAdminWarehouses(request, env, clients));
+          }
+          if (url.pathname === '/api/admin/settings') {
+            return withCors(await handleAdminSettings(request, env, clients));
+          }
+          if (request.method === 'GET' && url.pathname === '/api/admin/sync-logs') {
+            return withCors(await handleAdminSyncLogs(request, env, clients));
+          }
+          return withCors(Response.json({ ok: false, error: 'Endpoint tidak ditemukan.' }, { status: 404 }));
         } catch (err) {
-          return Response.json(
-            { ok: false, error: err.message || 'Terjadi kesalahan pada server Worker.' },
-            { status: err.status && err.status >= 400 ? err.status : 500 }
+          return withCors(
+            Response.json(
+              { ok: false, error: err.message || 'Terjadi kesalahan pada server Worker.' },
+              { status: err.status && err.status >= 400 ? err.status : 500 }
+            )
           );
         }
       }

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
-  Fuel,
   History,
   LogOut,
   Wifi,
@@ -272,16 +271,10 @@ export function L8Beranda({
       </section>
 
       {/* Pintasan Cepat */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <button type="button" className="btn btn-outline" onClick={() => onNavigateTab('isi')}>
-          <Fuel size={18} />
-          Isi BBM
-        </button>
-        <button type="button" className="btn btn-outline" onClick={() => onNavigateTab('riwayat')}>
-          <History size={18} />
-          Riwayat
-        </button>
-      </div>
+      <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => onNavigateTab('riwayat')}>
+        <History size={18} />
+        Riwayat
+      </button>
     </div>
   );
 }

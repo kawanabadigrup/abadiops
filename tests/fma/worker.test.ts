@@ -254,6 +254,384 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     expect(forbidden.status).toBe(403);
   });
 
+  it('menyediakan OpenAPI 3.1 identik dengan scalar-docs dan menangani CORS preflight', async () => {
+    const handler = createWorkerHandler();
+    const res = await handler.fetch(new Request('https://fma.abadiops.com/api/openapi.json'), TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+    const liveSpec = await res.json();
+    const fileSpec = JSON.parse(readFileSync(resolve(ROOT, 'scalar-docs/openapi/fma.openapi.json'), 'utf8'));
+    expect(liveSpec.openapi).toBe('3.1.0');
+    expect(liveSpec).toEqual(fileSpec);
+    expect(Object.keys(liveSpec.paths)).toEqual(
+      expect.arrayContaining([
+        '/api/sehat',
+        '/api/openapi.json',
+        '/api/auth/login',
+        '/api/me',
+        '/api/refs',
+        '/api/units/{id}/presets',
+        '/api/dashboard',
+        '/api/monitoring',
+        '/api/issues',
+        '/api/issues/bulk-approve',
+        '/api/issues/{id}',
+        '/api/issues/{id}/approve',
+        '/api/issues/{id}/reject',
+        '/api/issues/{id}/cancel',
+        '/api/issues/{id}/retry-sync',
+        '/api/issues/{id}/mark-synced',
+      ])
+    );
+
+    const preflight = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues', { method: 'OPTIONS' }),
+      TEST_ENV
+    );
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
+
+    const docsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/docs'), TEST_ENV);
+    expect(docsRes.status).toBe(200);
+    expect(docsRes.headers.get('Content-Type')).toContain('text/html');
+    const docsHtml = await docsRes.text();
+    expect(docsHtml).toContain('/api/openapi.json');
+    expect(docsHtml).toContain('@scalar/api-reference');
+  });
+
+  it('menangani login username, /api/me, refs, overview, dan seluruh endpoint /api/issues dengan asUser(jwt)', async () => {
+    const userRpcCalls: Array<{ jwt: string; fn: string; params: Record<string, unknown> }> = [];
+    const userSelectCalls: Array<{ jwt: string; table: string; query: string }> = [];
+    let currentRole = 'fuelman';
+    let lastSignInEmail = '';
+
+    const mockSupa = {
+      async authSignInWithPassword({ email }: { email: string; password: string }) {
+        lastSignInEmail = email;
+        return {
+          access_token: 'jwt-user-token',
+          refresh_token: 'refresh-token',
+          expires_at: 1900000000,
+          user: { id: 'u-1', email },
+        };
+      },
+      async authRefreshSession(refreshToken: string) {
+        if (refreshToken !== 'refresh-token') {
+          const err = new Error('Invalid refresh token') as Error & { status?: number };
+          err.status = 401;
+          throw err;
+        }
+        return {
+          access_token: 'jwt-user-token',
+          refresh_token: 'refresh-token-2',
+          expires_at: 1900003600,
+          user: { id: 'u-1', email: 'fuelman1@fma.abadiops.internal' },
+        };
+      },
+      async authGetUser(jwt: string) {
+        return jwt === 'jwt-user-token' ? { id: 'u-1', email: 'fuelman1@fma.abadiops.internal' } : null;
+      },
+      async select() {
+        return [{ id: 'u-1', username: 'fuelman1', name: 'Fuelman Satu', role: currentRole, is_active: true }];
+      },
+      asUser(jwt: string) {
+        return {
+          async rpc(fn: string, params: Record<string, unknown>) {
+            userRpcCalls.push({ jwt, fn, params });
+            if (fn === 'approve_fuel_issues') return 2;
+            if (fn === 'liter_presets') return [120, 180, 240];
+            if (fn === 'dash_overview') return { keluar_hari_ini: 300 };
+            if (fn === 'monitor_overview') return { units: [] };
+            return { id: 'issue-1', code: 'FMA-0000001', ...params };
+          },
+          async select(table: string, query: string) {
+            userSelectCalls.push({ jwt, table, query });
+            if (table === 'fuel_issues' && query.includes('id=eq.missing')) return [];
+            if (table === 'fuel_issues') return [{ id: 'issue-1', code: 'FMA-0000001' }];
+            if (table === 'fuel_issue_events') return [{ id: 'ev-1', action: 'submit' }];
+            if (table === 'units') return [{ id: 'unit-1', code: 'EX01' }];
+            if (table === 'warehouses') return [{ id: 'wh-1', code: 'FT01' }];
+            return [];
+          },
+        };
+      },
+    };
+
+    const handler = createWorkerHandler({ supa: mockSupa });
+    const authHeader = { Authorization: 'Bearer jwt-user-token', 'Content-Type': 'application/json' };
+
+    // Login username -> @fma.abadiops.internal
+    const loginRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'Fuelman1', password: '123456' }),
+      }),
+      TEST_ENV
+    );
+    expect(loginRes.status).toBe(200);
+    expect(lastSignInEmail).toBe('fuelman1@fma.abadiops.internal');
+    expect((await loginRes.json()).access_token).toBe('jwt-user-token');
+
+    // /api/auth/refresh
+    const refreshRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: 'refresh-token' }),
+      }),
+      TEST_ENV
+    );
+    expect(refreshRes.status).toBe(200);
+    expect((await refreshRes.json()).refresh_token).toBe('refresh-token-2');
+
+    const badRefreshRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: 'invalid' }),
+      }),
+      TEST_ENV
+    );
+    expect(badRefreshRes.status).toBe(401);
+
+    // /api/me
+    const meRes = await handler.fetch(new Request('https://fma.abadiops.com/api/me', { headers: authHeader }), TEST_ENV);
+    expect(meRes.status).toBe(200);
+    expect((await meRes.json()).profile.username).toBe('fuelman1');
+
+    // /api/refs, /api/units/:id/presets, /api/dashboard, /api/monitoring
+    const refsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/refs', { headers: authHeader }), TEST_ENV);
+    expect(refsRes.status).toBe(200);
+    expect((await refsRes.json()).units).toHaveLength(1);
+
+    const presetsRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/units/unit-1/presets', { headers: authHeader }),
+      TEST_ENV
+    );
+    expect((await presetsRes.json()).presets).toEqual([120, 180, 240]);
+
+    const dashRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/dashboard?days=14', { headers: authHeader }),
+      TEST_ENV
+    );
+    expect((await dashRes.json()).dashboard.keluar_hari_ini).toBe(300);
+
+    const monRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/monitoring', { headers: authHeader }),
+      TEST_ENV
+    );
+    expect(monRes.status).toBe(200);
+
+    // POST /api/issues (fuelman ok -> 201, calls submit_fuel_issue via asUser)
+    const createRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({
+          client_uuid: '11111111-1111-4111-8111-111111111111',
+          unit_id: 'unit-1',
+          warehouse_id: 'wh-1',
+          liter: 120,
+          hm: 12358,
+          filled_at: '2026-12-21T06:00:00Z',
+        }),
+      }),
+      TEST_ENV
+    );
+    expect(createRes.status).toBe(201);
+
+    // POST /api/issues (admin -> 403)
+    currentRole = 'admin';
+    const adminCreateRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({
+          client_uuid: '11111111-1111-4111-8111-111111111112',
+          unit_id: 'unit-1',
+          warehouse_id: 'wh-1',
+          liter: 100,
+          hm: 12359,
+          filled_at: '2026-12-21T07:00:00Z',
+        }),
+      }),
+      TEST_ENV
+    );
+    expect(adminCreateRes.status).toBe(403);
+
+    // GET /api/issues, GET /api/issues/:id, GET /api/issues/missing
+    const listRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues?status=menunggu_l1&limit=10', { headers: authHeader }),
+      TEST_ENV
+    );
+    expect((await listRes.json()).issues).toHaveLength(1);
+
+    const detailRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1', { headers: authHeader }),
+      TEST_ENV
+    );
+    const detailJson = await detailRes.json();
+    expect(detailJson.issue.id).toBe('issue-1');
+    expect(detailJson.events).toHaveLength(1);
+
+    const missingRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/missing', { headers: authHeader }),
+      TEST_ENV
+    );
+    expect(missingRes.status).toBe(404);
+
+    // approve, bulk-approve, reject, cancel, retry-sync, mark-synced
+    const approveRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1/approve', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({ liter: 125, correction_reason: 'Koreksi flow meter' }),
+      }),
+      TEST_ENV
+    );
+    expect(approveRes.status).toBe(200);
+
+    const bulkRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/bulk-approve', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({ issue_ids: ['issue-1', 'issue-2'] }),
+      }),
+      TEST_ENV
+    );
+    expect((await bulkRes.json()).approved_count).toBe(2);
+
+    const rejectRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1/reject', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({ reason: 'Salah unit' }),
+      }),
+      TEST_ENV
+    );
+    expect(rejectRes.status).toBe(200);
+
+    const cancelRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1/cancel', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({ reason: 'Duplikat' }),
+      }),
+      TEST_ENV
+    );
+    expect(cancelRes.status).toBe(200);
+
+    const retryRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1/retry-sync', {
+        method: 'POST',
+        headers: authHeader,
+      }),
+      TEST_ENV
+    );
+    expect(retryRes.status).toBe(200);
+
+    const markRes = await handler.fetch(
+      new Request('https://fma.abadiops.com/api/issues/issue-1/mark-synced', {
+        method: 'POST',
+        headers: authHeader,
+        body: JSON.stringify({ accurate_ia_no: 'IA-2026-0001' }),
+      }),
+      TEST_ENV
+    );
+    expect(markRes.status).toBe(200);
+
+    expect(userRpcCalls.every((c) => c.jwt === 'jwt-user-token')).toBe(true);
+    expect(userSelectCalls.every((c) => c.jwt === 'jwt-user-token')).toBe(true);
+    expect(userRpcCalls.map((c) => c.fn)).toEqual([
+      'liter_presets',
+      'dash_overview',
+      'monitor_overview',
+      'submit_fuel_issue',
+      'approve_fuel_issue',
+      'approve_fuel_issues',
+      'reject_fuel_issue',
+      'cancel_fuel_issue',
+      'retry_fuel_sync',
+      'mark_fuel_synced',
+    ]);
+  });
+
+  it('melindungi dan melayani endpoint Admin Master Data (units, warehouses, settings)', async () => {
+    let currentRole = 'admin';
+    const mockSupa = {
+      async authGetUser() {
+        return { id: 'u-admin' };
+      },
+      async select(table: string) {
+        if (table === 'profiles') return [{ id: 'u-admin', username: 'admin1', role: currentRole, is_active: true }];
+        if (table === 'units') return [{ id: 'unit-1', code: 'EX01' }];
+        if (table === 'warehouses') return [{ id: 'wh-1', code: 'FT01' }];
+        if (table === 'app_settings') return [{ id: 1, site_code: 'BUPR', item_no: 'SOLAR' }];
+        if (table === 'fuel_receipts') return [{ id: 'ri-1', ri_no: 'RI.001', qty_liter: 5000 }];
+        if (table === 'sync_log') return [{ id: 'log-1', job_name: 'manual_sync', level: 'info', message: 'OK' }];
+        return [];
+      },
+      async insert(table: string, payload: Record<string, unknown>) {
+        return [{ id: `${table}-new`, ...payload }];
+      },
+      async update(table: string, _query: string, payload: Record<string, unknown>) {
+        return [{ id: `${table}-upd`, ...payload }];
+      },
+    };
+    const handler = createWorkerHandler({ supa: mockSupa });
+    const headers = { Authorization: 'Bearer admin-jwt', 'Content-Type': 'application/json' };
+
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/units', { headers }), TEST_ENV)).status).toBe(200);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/units', {
+      method: 'POST', headers, body: JSON.stringify({ code: 'ex02', kind: 'PC200', display_group: 'EXCA' }),
+    }), TEST_ENV)).status).toBe(201);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/units/unit-1', {
+      method: 'PATCH', headers, body: JSON.stringify({ tank_capacity: 400 }),
+    }), TEST_ENV)).status).toBe(200);
+
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/warehouses', { headers }), TEST_ENV)).status).toBe(200);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/warehouses', {
+      method: 'POST', headers, body: JSON.stringify({ code: 'ft02', name: 'Fuel Truck 02', kind: 'fuel_truck' }),
+    }), TEST_ENV)).status).toBe(201);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/warehouses/wh-1', {
+      method: 'PATCH', headers, body: JSON.stringify({ capacity: 6000 }),
+    }), TEST_ENV)).status).toBe(200);
+
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/settings', { headers }), TEST_ENV)).status).toBe(200);
+    const updSettingsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/admin/settings', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ item_no: 'BIO-SOLAR', sync_enabled: true, hm_tolerance: 2 }),
+    }), TEST_ENV);
+    expect(updSettingsRes.status).toBe(200);
+    const updSettingsBody = (await updSettingsRes.json()) as { settings: { sync_enabled: boolean; hm_tolerance: number } };
+    expect(updSettingsBody.settings.sync_enabled).toBe(true);
+    expect(updSettingsBody.settings.hm_tolerance).toBe(2);
+
+    const receiptsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/receipts', { headers }), TEST_ENV);
+    expect(receiptsRes.status).toBe(200);
+    const receiptsBody = (await receiptsRes.json()) as { receipts: unknown[] };
+    expect(receiptsBody.receipts).toHaveLength(1);
+
+    const logsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/admin/sync-logs', { headers }), TEST_ENV);
+    expect(logsRes.status).toBe(200);
+    const logsBody = (await logsRes.json()) as { logs: unknown[] };
+    expect(logsBody.logs).toHaveLength(1);
+
+    currentRole = 'pengawas_fuel';
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/receipts', { headers }), TEST_ENV)).status).toBe(200);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/sync-logs', { headers }), TEST_ENV)).status).toBe(403);
+
+    currentRole = 'fuelman';
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/units', { headers }), TEST_ENV)).status).toBe(403);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/warehouses', { headers }), TEST_ENV)).status).toBe(403);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/settings', { headers }), TEST_ENV)).status).toBe(403);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/receipts', { headers }), TEST_ENV)).status).toBe(403);
+    expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/sync-logs', { headers }), TEST_ENV)).status).toBe(403);
+  });
+
   it('tidak ada kredensial Accurate/Supabase yang di-hardcode di workers/fma/src', () => {
     const srcFiles: string[] = [];
     const walk = (dir: string) => {

@@ -24,7 +24,7 @@ export async function authenticateRequest(request, env, supa) {
     return { ok: false, status: 403, error: 'Akun FMA tidak ditemukan atau nonaktif.' };
   }
 
-  return { ok: true, user, profile };
+  return { ok: true, user, profile, jwt };
 }
 
 export async function requireRole(request, env, supa, allowedRoles) {
