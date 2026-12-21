@@ -9,11 +9,11 @@ class TanggalTetap extends Date {
     super(value === undefined ? '2026-12-04T12:00:00Z' : value);
   }
 
-  getFullYear() {
+  override getFullYear() {
     return this.getUTCFullYear();
   }
 
-  getMonth() {
+  override getMonth() {
     return this.getUTCMonth();
   }
 }
@@ -39,12 +39,12 @@ describe('SUM dashboard period scope', () => {
       pendingItems: [{ id: 'old-pending' }],
     };
     const context = { dashboardData: originalData };
-    const template = wrapSumDashboardTemplate((scope) => {
+    const template = wrapSumDashboardTemplate((scope: any) => {
       expect(scope.dashboardData.pendingItems).toBe(originalData.pendingItems);
-      return scope.dashboardData.recentWOs.map((wo) => wo.id).join(',');
+      return scope.dashboardData.recentWOs.map((wo: any) => wo.id).join(',');
     });
 
-    const result = template(context, (name) => name === 'Date' ? TanggalTetap : undefined, {});
+    const result = template(context, (name: string) => name === 'Date' ? TanggalTetap : undefined, {});
 
     expect(result).toBe('current');
     expect(context.dashboardData).toBe(originalData);

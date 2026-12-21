@@ -3,7 +3,7 @@ import { buatLayanan } from '../workers/bersama/gas-layanan.js';
 import { buatHost } from '../workers/bersama/gas-host.js';
 
 function layanan() {
-  return buatLayanan({ zonaSkrip: 'Asia/Jakarta', sheets: {}, dilewati: [] }, buatHost());
+  return (buatLayanan as any)({ zonaSkrip: 'Asia/Jakarta', sheets: {}, dilewati: [] }, buatHost());
 }
 
 describe('Worker dashboard cache', () => {

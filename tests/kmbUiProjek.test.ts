@@ -8,7 +8,7 @@ afterEach(() => {
 
 describe('KMB V2 Web UI: parity KMB Projek + Bulk Approve + fitur KMB V2', () => {
   it('merender Approval.html dengan tema olive (#4F633F), compact list, bulk approve, spanduk kadaluwarsa, dan detail tyre', () => {
-    const L = buatLayanan({
+    const L = (buatLayanan as any)({
       zonaSkrip: 'Asia/Jakarta',
       html: bundelKmbProjek.HTML,
       sheets: {
@@ -29,7 +29,7 @@ describe('KMB V2 Web UI: parity KMB Projek + Bulk Approve + fitur KMB V2', () =>
     });
     const gas = bundelKmbProjek.gasKamar(L);
     // Set token context sah lewat Router (sama persis dengan jalur produksi)
-    gas.doGet({ parameter: { page: 'approvals', token: 'tok-uji' } });
+    gas.doGet!({ parameter: { page: 'approvals', token: 'tok-uji' } });
 
     const t = L.HtmlService.createTemplateFromFile('Approval');
     t.user = {

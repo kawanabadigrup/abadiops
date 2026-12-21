@@ -40,7 +40,7 @@ function buatJendela(html: string) {
 
 describe('SUM Approval compact UI and bulk queue', () => {
   it('renders SUM-specific approval details inside the compact list', () => {
-    const layanan = buatLayanan({
+    const layanan = (buatLayanan as any)({
       zonaSkrip: 'Asia/Makassar',
       html: bundelSumApproval.HTML,
       sheets: {
@@ -57,7 +57,7 @@ describe('SUM Approval compact UI and bulk queue', () => {
       },
     });
     const gas = bundelSumApproval.gasKamar(layanan);
-    gas.doGet({ parameter: { page: 'approvals', token: 'token-uji' } });
+    gas.doGet!({ parameter: { page: 'approvals', token: 'token-uji' } });
 
     const template = layanan.HtmlService.createTemplateFromFile('Approval');
     template.user = {
@@ -160,7 +160,7 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(browser.document.querySelectorAll('#pendingGrid .sum-compact-card:not(.sum-date-hidden)')).toHaveLength(3);
     expect(browser.document.querySelectorAll('.sum-wo-check:checked')).toHaveLength(0);
     expect(browser.document.getElementById('sumFilterAll')?.getAttribute('aria-pressed')).toBe('true');
-    expect((browser.document.getElementById('sumTodayEmpty') as HTMLElement).hidden).toBe(true);
+    expect((browser.document.getElementById('sumTodayEmpty') as unknown as HTMLElement).hidden).toBe(true);
   });
 
   it('asks once for one Safety Incident value and applies it to every selected WO', () => {
@@ -212,18 +212,18 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(browser.document.getElementById('sumBulkCount')?.textContent).toBe('52');
 
     browser.eval('sumClearWoSelection()');
-    const lastCheck = browser.document.querySelectorAll('.sum-wo-check')[51] as HTMLInputElement;
+    const lastCheck = browser.document.querySelectorAll('.sum-wo-check')[51] as unknown as HTMLInputElement;
     lastCheck.checked = true;
     browser.eval('sumToggleWoSelection(document.querySelectorAll(".sum-wo-check")[51])');
     browser.eval('sumToggleAllWoSelection()');
     expect(browser.document.querySelectorAll('.sum-wo-check:checked')).toHaveLength(52);
-    expect((browser.document.querySelectorAll('.sum-wo-check')[51] as HTMLInputElement).checked).toBe(true);
+    expect((browser.document.querySelectorAll('.sum-wo-check')[51] as unknown as HTMLInputElement).checked).toBe(true);
 
     browser.eval('sumStartBulkApproval()');
     expect(browser.eval('window.approveCalls.length')).toBe(0);
     expect(browser.document.getElementById('approveModal')?.classList.contains('show')).toBe(true);
     expect(browser.document.getElementById('approveWoNumber')?.textContent).toBe('52 WO terpilih');
-    const safetyCheck = browser.document.getElementById('approveSafetyCheck') as HTMLInputElement;
+    const safetyCheck = browser.document.getElementById('approveSafetyCheck') as unknown as HTMLInputElement;
     expect(safetyCheck.indeterminate).toBe(true);
     safetyCheck.checked = true;
     safetyCheck.indeterminate = false;
@@ -232,7 +232,7 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(browser.eval('window.approveCalls[0][1]')).toBe('pending_supervisor');
     expect(browser.eval('window.approveCalls[0][2]')).toBe(true);
     expect(browser.document.getElementById('approveModal')?.classList.contains('show')).toBe(false);
-    expect((browser.document.getElementById('pendingGrid') as HTMLElement).style.pointerEvents).toBe('none');
+    expect((browser.document.getElementById('pendingGrid') as unknown as HTMLElement).style.pointerEvents).toBe('none');
 
     while (browser.eval('window.pendingTimers.length')) browser.eval('window.pendingTimers.shift()()');
     expect(browser.eval('window.approveCalls.length')).toBe(52);
@@ -240,7 +240,7 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(browser.eval('window.approveCalls[1][2]')).toBe(true);
     expect(browser.eval('window.approveModalCalls')).toBe(0);
     expect(browser.eval('window.approveCalls.every(function(call) { return call[2] === true; })')).toBe(true);
-    expect((browser.document.getElementById('pendingGrid') as HTMLElement).style.pointerEvents).toBe('');
+    expect((browser.document.getElementById('pendingGrid') as unknown as HTMLElement).style.pointerEvents).toBe('');
 
     browser.eval('sumStopBulkApproval()');
   });
@@ -306,7 +306,7 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(html).not.toContain('Kembalikan');
 
     browser.eval("sumOpenDetailModal('wo-uji-1')");
-    expect((browser.document.getElementById('woDetailModal') as HTMLElement).style.display).toBe('flex');
+    expect((browser.document.getElementById('woDetailModal') as unknown as HTMLElement).style.display).toBe('flex');
     expect(browser.document.getElementById('woDetailModalTitle')?.textContent).toBe('WO-UJI-001');
     expect(browser.document.getElementById('woDetailModalBody')?.textContent).toContain('Mekanik Satu, Mekanik Dua');
     expect(browser.document.getElementById('woDetailModalFooter')?.textContent).not.toContain('Kembalikan');
