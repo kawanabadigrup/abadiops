@@ -52,4 +52,11 @@ workers/*/gas/
 .agent/
 opencode.json*
 
+# Rahasia operasional lokal (JANGAN PERNAH di-commit)
+abadiops.env
+
+# Skrip uji coba sementara di akar repo dan bundel sementara wrangler
+tmp-*.mjs
+workers/*/tmp/
+
 
