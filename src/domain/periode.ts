@@ -1,14 +1,21 @@
 import { BULAN } from '../lib/format.js';
+import PROFIL_RUMAH from '../../config/rumah.json';
 
 /**
  * ════════════════════════════════════════════════════════════════════════════
  * PERIODE GAJI — satu definisi, dipakai bersama
  * ════════════════════════════════════════════════════════════════════════════
  *
- * Cut-off gaji bukan bulan kalender, melainkan TANGGAL 16 sampai TANGGAL 15
- * bulan berikutnya (keputusan Gabriel 8 Sep 2026, KMB V2).
+ * Cut-off gaji bukan bulan kalender, melainkan N tanggal s/d N-1 bulan
+ * berikutnya, dan N berbeda per rumah (config/rumah.json payroll.cutoff):
  *
- *     16 Agt 00:00:00.000  →  15 Sep 23:59:59.999
+ *     SUM          1  →  1 Sep 00:00:00.000  s/d  30 Sep 23:59:59.999
+ *     KMB TRA     16  →  16 Agt 00:00:00.000 s/d  15 Sep 23:59:59.999
+ *     KMB BUPR    16  →  sama dengan TRA
+ *     KMB Projek  26  →  26 Agt 00:00:00.000 s/d  25 Sep 23:59:59.999
+ *
+ * Rumah KMB V2 yang cut-off 16-nya jadi contoh di bawah adalah keputusan Gabriel
+ * 8 Sep 2026; rumah lain mengikuti GAS-nya sendiri.
  *
  * ── SATU DEFINISI, BUKAN LIMA ───────────────────────────────────────────────
  * Di KMB V2 batas bulan sempat dihitung ulang di setiap tempat yang
@@ -44,15 +51,31 @@ import { BULAN } from '../lib/format.js';
  *
  * ── MURNI, DAN ITU DISENGAJA ────────────────────────────────────────────────
  * Tidak ada satu pun fungsi di sini yang menyentuh basis data. Cut-off diterima
- * sebagai argumen dengan nilai bawaan 16, bukan dibaca dari tabel `settings` di
- * dalam sini — kalau ia membaca basis data, seluruh pemanggilnya ikut jadi async
- * dan modul ini tak bisa diuji tanpa Postgres. Yang membaca `settings` adalah
- * pemanggil di lapisan kueri, lalu meneruskan angkanya ke sini.
+ * sebagai argumen dengan nilai bawaan `CUTOFF_BAWAAN` — yang dibaca sekali dari
+ * `config/rumah.json` lewat env `RUMAH`, bukan dari tabel `settings` di dalam
+ * sini. Kalau ia membaca basis data, seluruh pemanggilnya ikut jadi async dan
+ * modul ini tak bisa diuji tanpa Postgres.
  * ════════════════════════════════════════════════════════════════════════════
  */
 
-/** Tanggal mulai periode. Ubah lewat `settings.payroll_cutoff_tanggal`. */
-export const CUTOFF_BAWAAN = 16;
+interface ProfilPayroll { payroll?: { cutoff?: number } }
+
+/**
+ * Cut-off rumah yang sedang dilayani, dibaca dari `config/rumah.json`
+ * (`payroll.cutoff`). Rumahnya dari env `RUMAH` — sama dengan yang dipakai
+ * `workers/<rumah>/wrangler.toml` — boleh berawalan `latihan_`.
+ *
+ * Tanpa `RUMAH` (uji, portal lama, portal lintas-rumah) nilainya 16: perilaku
+ * sebelum ini, sengaja dipertahankan supaya tak ada yang diam-diam bergeser.
+ */
+function cutoffRumah(): number {
+  const kunci = (process.env['RUMAH'] || '').trim().toLowerCase().replace(/^latihan_/, '');
+  const cutoff = (PROFIL_RUMAH as Record<string, ProfilPayroll>)[kunci]?.payroll?.cutoff;
+  return typeof cutoff === 'number' && Number.isInteger(cutoff) ? cutoff : 16;
+}
+
+/** Tanggal mulai periode rumah ini. Sumbernya `config/rumah.json`, bukan kode. */
+export const CUTOFF_BAWAAN = cutoffRumah();
 
 export interface Periode {
   /** Inklusif, 00:00:00.000 */

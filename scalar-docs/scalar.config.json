@@ -1,0 +1,91 @@
+{
+  "$schema": "https://cdn.scalar.com/schema/scalar-config-next.json",
+  "scalar": "2.0.0",
+  "info": {
+    "title": "Default Team"
+  },
+  "siteConfig": {
+    "theme": "default"
+  },
+  "navigation": {
+    "header": [
+      {
+        "type": "link",
+        "title": "Docs",
+        "to": "/introduction",
+        "align": "start"
+      }
+    ],
+    "routes": {
+      "/": {
+        "type": "group",
+        "title": "Documentation",
+        "children": {
+          "/introduction": {
+            "type": "page",
+            "title": "Getting Started",
+            "filepath": "pages/introduction.md"
+          },
+          "/architecture": {
+            "type": "page",
+            "title": "Architecture & Multi-House",
+            "filepath": "pages/architecture.md"
+          }
+        }
+      },
+      "/core": {
+        "type": "group",
+        "title": "MAR Core",
+        "children": {
+          "/work-orders-and-scoring": {
+            "type": "page",
+            "title": "Work Orders & Scoring",
+            "filepath": "pages/core/work-orders-and-scoring.md"
+          },
+          "/api-endpoints": {
+            "type": "page",
+            "title": "Next.js API Endpoints",
+            "filepath": "pages/core/api-endpoints.md"
+          },
+          "/database-and-migrations": {
+            "type": "page",
+            "title": "Database & Migrations",
+            "filepath": "pages/core/database-and-migrations.md"
+          }
+        }
+      },
+      "/workers": {
+        "type": "group",
+        "title": "Cloudflare Workers & Mirror",
+        "children": {
+          "/pintu-and-switches": {
+            "type": "page",
+            "title": "Pintu Gateway & Switch",
+            "filepath": "pages/workers/pintu-and-switches.md"
+          },
+          "/mirror-and-sync": {
+            "type": "page",
+            "title": "Supabase Mirror & Sync",
+            "filepath": "pages/workers/mirror-and-sync.md"
+          }
+        }
+      },
+      "/fma": {
+        "type": "group",
+        "title": "Fuel Management App (FMA)",
+        "children": {
+          "/overview": {
+            "type": "page",
+            "title": "FMA PWA Overview",
+            "filepath": "pages/fma/overview.md"
+          },
+          "/calculations-and-anomalies": {
+            "type": "page",
+            "title": "HM Rules & 8 Anomalies",
+            "filepath": "pages/fma/calculations-and-anomalies.md"
+          }
+        }
+      }
+    }
+  }
+}

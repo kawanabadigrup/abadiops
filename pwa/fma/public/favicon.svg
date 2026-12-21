@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1E2A30" />
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#F2B400" stroke-width="4" />
+  <text x="32" y="40" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="22" fill="#F2B400">FMA</text>
+</svg>

@@ -13,5 +13,6 @@ export default defineConfig({
     // membuat yang satu menghapus data yang sedang dipakai yang lain.
     fileParallelism: false,
     testTimeout: 30_000,
+    exclude: ['**/node_modules/**', '**/dist/**', 'tests/fma/**', 'pwa/fma/**'],
   },
 });

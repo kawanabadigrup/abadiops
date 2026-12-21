@@ -18,7 +18,7 @@ var CONFIG = { API_URL: './api' };
 // service worker yang benar-benar aktif (lihat syncVersionFromCache).
 // Dengan begitu rilis cukup mengubah CACHE di sw.js; angka di sini tak bisa lagi
 // tertinggal diam-diam seperti dulu (APP_VERSION v26 vs CACHE v34).
-var APP_VERSION = 'projek-v5'; // cadangan; nilai sebenarnya dibaca dari CACHE sw.js (syncVersionFromCache)
+var APP_VERSION = 'projek-v6'; // cadangan; nilai sebenarnya dibaca dari CACHE sw.js (syncVersionFromCache)
 
 // ── Pembaruan versi otomatis ────────────────────────────────────────────────
 // sw.js sudah skipWaiting()+clients.claim(), jadi versi baru mengambil alih
@@ -146,7 +146,7 @@ function syncVersionFromCache() {
     }).catch(function(){});
   } catch (e) { return Promise.resolve(); }
 }
-var S = { token:null, me:null, role:null, wos:[], refs:null, refsAt:null, pending:[], active:[], approved:[], transfers:[], monitoring:[], monitoringOverall:{}, outbox:[], lastSync:null, syncing:false, tab:'wos', appSub:'pending', showOutbox:false, crossFunc:false, timerStates:{} };
+var S = { token:null, me:null, role:null, wos:[], refs:null, refsBySite:{}, refsAt:null, pending:[], active:[], approved:[], transfers:[], monitoring:[], monitoringOverall:{}, outbox:[], lastSync:null, syncing:false, tab:'wos', appSub:'pending', siteFilter:'all', createSite:'kmbbupr', showOutbox:false, crossFunc:false, timerStates:{} };
 // PERF: katalog referensi (±1400 job) berat — tarik ulang maks 1x/12 jam.
 // Ambang "referensi sudah basi" untuk sync OTOMATIS. Dulu 12 jam: menambah
 // mekanik baru di spreadsheet baru muncul di HP keesokan harinya, dan tak ada
@@ -156,6 +156,56 @@ var S = { token:null, me:null, role:null, wos:[], refs:null, refsAt:null, pendin
 // pengaman untuk yang tak pernah menekan Sync.
 var REFS_TTL_MS = 30*60*1000;
 function refsStale() { return !S.refs || !S.refsAt || (Date.now() - new Date(S.refsAt).getTime() > REFS_TTL_MS); }
+function userSites() { return (S.me && Array.isArray(S.me.sites)) ? S.me.sites : []; }
+function isMultiSite() { return userSites().length > 1; }
+function homeSiteKode() {
+  var us = userSites();
+  for (var i = 0; i < us.length; i++) if (us[i].utama) return us[i].kode;
+  return us.length ? us[0].kode : 'kmbbupr';
+}
+function siteLabelUntuk(kode, fallback) {
+  var us = userSites();
+  for (var i = 0; i < us.length; i++) if (us[i].kode === kode) return us[i].label || us[i].nama || kode;
+  return fallback || (kode === 'kmbprojek' ? 'KMB Projek' : (kode === 'kmbbupr' ? 'BUPR' : kode));
+}
+function refsUntukSite(kode) {
+  if (kode && S.refsBySite && S.refsBySite[kode]) return S.refsBySite[kode];
+  return S.refs;
+}
+function siteBadgeHtml(item) {
+  if (!isMultiSite() || !item || !item._site) return '';
+  var kd = String(item._site);
+  var lbl = item._site_label || siteLabelUntuk(kd, kd);
+  return '<span class="site-badge site-badge-' + esc(kd) + '">📍 ' + esc(lbl) + '</span>';
+}
+function siteFilterBarHtml(list) {
+  if (!isMultiSite()) return '';
+  var us = userSites();
+  var counts = {};
+  (list || []).forEach(function(x) { var k = x._site || homeSiteKode(); counts[k] = (counts[k] || 0) + 1; });
+  var cur = S.siteFilter || 'all';
+  var btns = '<button type="button" class="site-pill' + (cur === 'all' ? ' active' : '') + '" onclick="setSiteFilter(\'all\')">Semua (' + (list ? list.length : 0) + ')</button>';
+  us.forEach(function(s) {
+    btns += '<button type="button" class="site-pill' + (cur === s.kode ? ' active' : '') + '" onclick="setSiteFilter(\'' + esc(s.kode) + '\')">📍 ' + esc(s.label || s.nama || s.kode) + ' (' + (counts[s.kode] || 0) + ')</button>';
+  });
+  return '<div class="site-filter-bar">' + btns + '</div>';
+}
+function setSiteFilter(kode) { S.siteFilter = kode || 'all'; renderAll(); }
+function filterBySite(list) {
+  if (!isMultiSite() || !S.siteFilter || S.siteFilter === 'all') return list || [];
+  return (list || []).filter(function(x) { return (x._site || homeSiteKode()) === S.siteFilter; });
+}
+function siteOfWoId(woId) {
+  if (!woId) return '';
+  var collections = [S.pending, S.active, S.approved, S.rejected, S.transfers, S.wos];
+  for (var c = 0; c < collections.length; c++) {
+    var arr = collections[c] || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (String(arr[i].id || arr[i].wo_id) === String(woId)) return arr[i]._site || '';
+    }
+  }
+  return '';
+}
 var db = null;
 
 /* ══ LIVE TIMER (port 1:1 dari SUM V2) ══════════════════════════════════════
@@ -553,8 +603,10 @@ function showSendProgress(idx, total, op) {
 }
 
 /* ── API ── */
-function api(action,data,opId) {
-  var body = JSON.stringify({token:S.token, action:action, data:data||{}, op_id:opId||undefined});
+function api(action,data,opId,siteOpt) {
+  var payloadObj = {token:S.token, action:action, data:data||{}, op_id:opId||undefined};
+  if (siteOpt) payloadObj.site = siteOpt;
+  var body = JSON.stringify(payloadObj);
   return fetch(CONFIG.API_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:body})
     .then(function(r){
       return r.text().then(function(txt) {
@@ -687,7 +739,7 @@ function syncNow(manual) {
       // Sync otomatis tetap patuh TTL supaya tidak boros kuota.
       var perluRefs = manual || refsStale();
       var tasks = [];
-      if (S.role === 'mechanic') { tasks.push(pullWos()); if (timHanyaSaya() && perluRefs) tasks.push(pullRefs()); }
+      if (S.role === 'mechanic') { tasks.push(pullWos()); if (bolehBuatWoSaya() && perluRefs) tasks.push(pullRefs()); }
       else {
         tasks.push(pullPending()); tasks.push(pullActive()); tasks.push(pullTransfers()); tasks.push(pullMonitoring());
         // Daftar approved ikut disegarkan saat Refresh DITEKAN — kalau tidak,
@@ -872,7 +924,8 @@ function flushOutbox() {
       chain = chain.then(function() {
         _idx++;
         showSendProgress(_idx, _total, it);   // "📤 Mengirim 2/5 · L1 WO-xxx"
-        return api(it.action, it.payload, it.op_id).then(function(r) {
+        var itSite = it.site || (it.wo_id ? siteOfWoId(it.wo_id) : '');
+        return api(it.action, it.payload, it.op_id, itSite).then(function(r) {
           if (r.success) {
             it.status='done'; it.result=r.result; sent++;
             // Perbarui salinan lokal SEKARANG, jangan menunggu pullWos().
@@ -907,7 +960,37 @@ function pullWos() {
     return kvSet('wos', S.wos);
   });
 }
-function pullRefs() {
+function pullRefs(siteOpt) {
+  if (siteOpt) {
+    return api('pull_create_refs', {}, undefined, siteOpt).then(function(r) {
+      if (!r.success) return;
+      S.refsBySite = S.refsBySite || {};
+      S.refsBySite[siteOpt] = r.result.refs;
+      if ((S.createSite || homeSiteKode()) === siteOpt) S.refs = r.result.refs;
+      S.refsAt = new Date().toISOString();
+      return kvSet('refs', S.refs)
+        .then(function(){ return kvSet('refs_by_site', S.refsBySite); })
+        .then(function(){ return kvSet('refs_at', S.refsAt); });
+    });
+  }
+  if (isMultiSite()) {
+    var us = userSites();
+    return Promise.all(us.map(function(s) {
+      return api('pull_create_refs', {}, undefined, s.kode).then(function(r) {
+        if (r && r.success && r.result && r.result.refs) {
+          S.refsBySite = S.refsBySite || {};
+          S.refsBySite[s.kode] = r.result.refs;
+        }
+      }).catch(function(){});
+    })).then(function() {
+      var cur = S.createSite || homeSiteKode();
+      S.refs = (S.refsBySite && (S.refsBySite[cur] || S.refsBySite[homeSiteKode()])) || S.refs;
+      S.refsAt = new Date().toISOString();
+      return kvSet('refs', S.refs)
+        .then(function(){ return kvSet('refs_by_site', S.refsBySite || {}); })
+        .then(function(){ return kvSet('refs_at', S.refsAt); });
+    });
+  }
   return api('pull_create_refs').then(function(r) {
     if (!r.success) return;
     S.refs = r.result.refs;
@@ -1010,7 +1093,7 @@ function doLogout() {
   tx.objectStore('outbox').clear();
   tx.oncomplete = function() {
     // AUDIT K3: reset HARUS bentuk state lengkap — field hilang = crash setelah re-login
-    S = { token:null, me:null, role:null, wos:[], refs:null, refsAt:null, pending:[], active:[], approved:[], transfers:[], monitoring:[], monitoringOverall:{}, outbox:[], lastSync:null, syncing:false, tab:'wos', appSub:'pending', showOutbox:false, crossFunc:false, timerStates:{} };
+    S = { token:null, me:null, role:null, wos:[], refs:null, refsBySite:{}, refsAt:null, pending:[], active:[], approved:[], transfers:[], monitoring:[], monitoringOverall:{}, outbox:[], lastSync:null, syncing:false, tab:'wos', appSub:'pending', siteFilter:'all', createSite:'kmbbupr', showOutbox:false, crossFunc:false, timerStates:{} };
     showScreen('login');
   };
 }
@@ -1139,10 +1222,40 @@ function kirimLangsung(woId) {
 }
 
 /* ── M2: Create WO form ── */
+function onCreateSiteChange(kode) {
+  S.createSite = kode || homeSiteKode();
+  var nextRefs = refsUntukSite(S.createSite);
+  if (!nextRefs && navigator.onLine) {
+    toast('⏳ Memuat referensi ' + siteLabelUntuk(S.createSite) + '...');
+    pullRefs(S.createSite).then(function(){ openCreateForm(); }).catch(function(){ toast('❌ Gagal memuat referensi site'); });
+    return;
+  }
+  if (nextRefs) S.refs = nextRefs;
+  _grupBaris = []; _acuanTerkunci = null;
+  openCreateForm();
+}
+
 function openCreateForm() {
   if (!bolehBuatWoSaya()) {
     toast('⚠️ Mekanik tidak memiliki akses untuk membuat WO');
     return;
+  }
+  var siteWrap = document.getElementById('cSiteWrap');
+  var sitePick = document.getElementById('cSitePicker');
+  if (isMultiSite()) {
+    if (!S.createSite) S.createSite = homeSiteKode();
+    var siteRefs = refsUntukSite(S.createSite);
+    if (siteRefs) S.refs = siteRefs;
+    if (siteWrap && sitePick) {
+      siteWrap.style.display = 'block';
+      sitePick.innerHTML = userSites().map(function(s) {
+        return '<label class="secOpt"><input type="radio" name="cSite" value="' + esc(s.kode) + '"' +
+               (s.kode === S.createSite ? ' checked' : '') + ' onchange="onCreateSiteChange(this.value)">' +
+               '<span class="secCard">📍 ' + esc(s.label || s.nama || s.kode) + '</span></label>';
+      }).join('');
+    }
+  } else {
+    if (siteWrap) siteWrap.style.display = 'none';
   }
   if (!S.refs) {
     if (navigator.onLine) {
@@ -1178,10 +1291,6 @@ function openCreateForm() {
   S.crossFunc=false; var _cf=document.getElementById('cCrossFunc'); if(_cf) _cf.checked=false;
   addTeamMember();
   onCreateSectionChange();
-  // WO mandiri: tim terkunci pada dirinya sendiri, jadi tambah & lintas fungsi disembunyikan.
-  var _sendiri = timHanyaSaya();
-  ['cTeamAdd','cCrossFuncRow'].forEach(function(id){ var el=document.getElementById(id); if(el) el.style.display=_sendiri?'none':''; });
-  var _th=document.getElementById('cTeamHint'); if(_th) _th.style.display=_sendiri?'block':'none';
   // listeners
   var radios = document.querySelectorAll('input[name="cSec"]');
   for (var ri=0;ri<radios.length;ri++) radios[ri].onchange = onCreateSectionChange;
@@ -1202,8 +1311,9 @@ function onCompChange() {
 function bolehLihatPoin(){ return S.role === 'superintendent'; }
 /** Boleh Buat WO: approver, atau mekanik berpenanda WO mandiri (dibaca dari ping server). */
 function bolehBuatWoSaya(){ return S.role !== 'mechanic' || !!(S.me && S.me.wo_mandiri); }
-/** Mekanik WO mandiri: timnya hanya dirinya sendiri. Server menegakkannya di createWorkOrder. */
-function timHanyaSaya(){ return S.role === 'mechanic' && !!(S.me && S.me.wo_mandiri); }
+
+// BUPR: Form WO mandiri mekanik mendukung multi-personil (lebih dari 1 orang seperti WO biasa)
+function timHanyaSaya(){ return false; }
 
 function updateCreatePreview(){
   var box=document.getElementById('cPreview'); if(!box) return;
@@ -1423,10 +1533,20 @@ function isiDropdownUnit(sel, units, sectionAktif, cari, pakaiModelAttr) {
     else lain.push(u);
   });
 
+  function _urutkanUnit(a, b) {
+    var na = String(a.unit_name || a.unit_id || '').trim();
+    var nb = String(b.unit_name || b.unit_id || '').trim();
+    return na.localeCompare(nb, undefined, { numeric: true, sensitivity: 'base' });
+  }
+  utama.sort(_urutkanUnit);
+  lain.sort(_urutkanUnit);
+  if (global.length) global.sort(_urutkanUnit);
+
   function opsi(u) {
+    var tipeStr = (u.unit_type && String(u.unit_type).trim().toLowerCase() !== 'null') ? ' ('+esc(u.unit_type)+')' : '';
     return '<option value="'+esc(u.unit_id)+'"' +
            (pakaiModelAttr ? ' data-model="'+esc(_nm(u.unit_model))+'"' : '') + '>' +
-           esc(u.unit_name)+' ('+esc(u.unit_type)+')</option>';
+           esc(u.unit_name)+tipeStr+'</option>';
   }
   function grup(judul, arr) {
     if (!arr.length) return '';
@@ -1635,20 +1755,17 @@ function refreshCreateMechanics() {
       }
       var cocok = (msList.length === 0) || (msList.indexOf(sec) !== -1);
       // Default: hanya mekanik section terpilih. Lintas fungsi → tampilkan semua (dgn tag section).
-      if (timHanyaSaya() && String(mechs[m].mechanic_id) !== String(S.me.mechanic_id)) continue;
-      if (!showAll && !timHanyaSaya() && sec && !cocok) continue;
+      if (!showAll && sec && !cocok) continue;
       var tag = (!cocok && ms) ? ' ['+ms+']' : '';
       rows[r].innerHTML += '<option value="'+esc(mechs[m].mechanic_id)+'">'+esc(mechs[m].mechanic_name)+esc(tag)+'</option>';
     }
-    rows[r].value = (timHanyaSaya() && !cur) ? String(S.me.mechanic_id) : cur;
+    var defaultVal = (r === 0 && S.role === 'mechanic' && S.me && S.me.mechanic_id) ? String(S.me.mechanic_id) : '';
+    rows[r].value = cur || defaultVal;
   }
 }
 function addTeamMember() {
-  // WO mandiri: satu baris saja, berisi dirinya sendiri, tanpa tombol hapus.
-  if (timHanyaSaya() && document.querySelectorAll('.cTeamSel').length) return;
   var div = document.createElement('div'); div.className = 'teamRow';
   div.innerHTML = '<select class="cTeamSel inp"></select><button type="button" class="mini gray" onclick="this.parentNode.remove()">✕</button>';
-  if (timHanyaSaya()) div.querySelector('button').style.display = 'none';
   document.getElementById('cTeamList').appendChild(div);
   refreshCreateMechanics();
 }
@@ -1886,7 +2003,7 @@ function simpanGrup() {
   var tugas = _grupBaris.map(function(b) {
     b.payload.wo_group_id = gid;
     b.payload.wo_group_mode = _grupMode;
-    return obPut({ op_id:uuid(), seq:(_enqSeq++), action:'create_wo', payload:b.payload,
+    return obPut({ op_id:uuid(), seq:(_enqSeq++), action:'create_wo', site: isMultiSite() ? (S.createSite || homeSiteKode()) : '', payload:b.payload,
       status:'queued', created_at:new Date().toISOString(),
       // label ikut menyebut isinya → kalau gagal, daftar outbox langsung
       // menunjukkan job/unit MANA yang perlu dibuat ulang.
@@ -1980,7 +2097,7 @@ function queueCreate(keepOpen) {
   var d = _bacaBarisCreate();
   if (d.err) { toast(d.err); return; }
   var payload = d.payload;
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'create_wo', payload:payload, status:'queued', created_at:new Date().toISOString(), label:'Buat WO · '+d.label };
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'create_wo', site: isMultiSite() ? (S.createSite || homeSiteKode()) : '', payload:payload, status:'queued', created_at:new Date().toISOString(), label:'Buat WO · '+d.label };
   obPut(op).then(refreshOutbox).then(function() {
     renderAll();
     if (keepOpen) {
@@ -2023,7 +2140,7 @@ function queueCancel(){
   if (!confirm('Batalkan ' + woNum + '?\n\nAlasan: ' + reason +
                '\n\nWO yang dibatalkan TIDAK bisa dikembalikan lewat aplikasi.\n' +
                'Bila WO ini sudah disetujui, poinnya ikut dinolkan.\n\nLanjutkan?')) return;
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'cancel_wo', wo_id:cancelWoId, wo_number:woNum,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'cancel_wo', site:siteOfWoId(cancelWoId), wo_id:cancelWoId, wo_number:woNum,
     payload:{ wo_id:cancelWoId, reason:reason }, status:'queued', created_at:new Date().toISOString(), label:'Batal '+woNum };
   obPut(op).then(refreshOutbox).then(function(){
     closeModal('cancelModal'); closeModal('approveModal'); renderAll();
@@ -2094,7 +2211,8 @@ function openApproveForm(woId) {
   // oleh aturan yang berlaku saat WO dibuat.
   var _uSel = document.getElementById('aOvUnit');
   if (_uSel) {
-    var _units = (S.refs && S.refs.units) || [];
+    var _ovRefs = refsUntukSite(a._site);
+    var _units = (_ovRefs && _ovRefs.units) || [];
     var _now = String(a.unit_id || '');
     var _h = '<option value="">— tidak diubah —</option>';
     _units.forEach(function(u) {
@@ -2203,7 +2321,8 @@ function aOvHitungDurasi() {
 // Editor tim override: prefilled tim saat ini; bisa tambah/kurang mekanik.
 function _aOvRow(selId, selName) {
   var div = document.createElement('div'); div.className = 'teamRow';
-  var mechs = (S.refs && S.refs.mechanics) || [];
+  var _ovRefs = refsUntukSite(activeApproval && activeApproval._site);
+  var mechs = (_ovRefs && _ovRefs.mechanics) || [];
   var found = false;
   var opts = '<option value="">-- Pilih Mekanik --</option>';
   for (var m=0;m<mechs.length;m++) {
@@ -2385,7 +2504,7 @@ function queueOverride() {
   if (d.salah) { toast(d.salah); return; }
   if (!d.ubah) { toast('Tidak ada perubahan override'); return; }
   var payload = d.payload;
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'save_override', wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'save_override', site:(activeApproval && activeApproval._site) || siteOfWoId(activeApproval.id), wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
     payload:payload, status:'queued', created_at:new Date().toISOString(), label:'Override '+activeApproval.wo_number };
   obPut(op).then(refreshOutbox).then(function() {
     // Selaraskan salinan lokal dgn yang BARU SAJA diantre. Tanpa ini panel tetap
@@ -2396,13 +2515,14 @@ function queueOverride() {
     if (payload.start_time) { activeApproval.start_time = payload.start_time; activeApproval.end_time = payload.end_time; }
     if (payload.judgment !== undefined) activeApproval.judgment = payload.judgment;
     if (payload.work_condition) activeApproval.work_condition = payload.work_condition;
+    var _ovRefs = refsUntukSite(activeApproval && activeApproval._site);
     if (payload.unit_id) {
       activeApproval.unit_id = payload.unit_id;
-      var _uu = ((S.refs && S.refs.units) || []).filter(function(u){ return String(u.unit_id) === String(payload.unit_id); })[0];
+      var _uu = ((_ovRefs && _ovRefs.units) || []).filter(function(u){ return String(u.unit_id) === String(payload.unit_id); })[0];
       if (_uu) activeApproval.unit_name = _uu.unit_name + ' (' + _uu.unit_type + ')';
     }
     if (payload.team) {
-      var mechs = (S.refs && S.refs.mechanics) || [];
+      var mechs = (_ovRefs && _ovRefs.mechanics) || [];
       var _timBaru = payload.team.map(function(t) {
         var nm = t.mechanic_id;
         for (var m=0;m<mechs.length;m++) if (String(mechs[m].mechanic_id)===String(t.mechanic_id)) { nm = mechs[m].mechanic_name; break; }
@@ -2491,7 +2611,7 @@ function queueApprove(level) {
   if (_g.ubah) { perbaruiPenjagaOverride(); toast(_g.salah || '⚠️ Simpan Override dulu sebelum Approve'); return; }
   _kunciTombolPutus();
   var action = level===1 ? 'approve_l1' : 'approve_l2';
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:action, wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:action, site:(activeApproval && activeApproval._site) || siteOfWoId(activeApproval.id), wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
     // notes tidak lagi diketik approver (kotak Catatan dihapus). Server yang
     // mengisinya dari judgment efektif, supaya AuditLogs tetap punya konteks
     // tanpa approver mengetik hal yang sama dua kali.
@@ -2523,7 +2643,7 @@ function queueReject() {
   }
   _kunciTombolPutus();
   var stage = activeApproval.status==='pending_superintendent' ? 'superintendent' : 'supervisor';
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'reject', wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'reject', site:(activeApproval && activeApproval._site) || siteOfWoId(activeApproval.id), wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
     payload:{ wo_id:activeApproval.id, stage:stage, reason:reason },
     status:'queued', created_at:new Date().toISOString(), label:'Reject '+activeApproval.wo_number };
   var _noR = activeApproval.wo_number;
@@ -2707,15 +2827,16 @@ function renderAll() {
 /* ── MONITORING (approver) — cermin halaman Monitoring di web ──
    Menampilkan TOKEN mekanik, bukan URL, sama seperti web sejak 1 Agu 2026. */
 function renderMonitorTab(el) {
-  var mons = S.monitoring || [];
-  if (!mons.length) {
+  var semuaMons = S.monitoring || [];
+  if (!semuaMons.length) {
     el.innerHTML = '<div class="empty">Belum ada data monitoring. Tekan 🔄 Refresh saat ada sinyal.</div>';
     return;
   }
+  var mons = filterBySite(semuaMons);
   var ov = S.monitoringOverall || {};
   // Periode WAJIB disebut. Angka Approved kini hanya bulan berjalan — tanpa
   // keterangan ini orang melihat angkanya turun dan mengira datanya hilang.
-  var html = '<div class="card" style="padding:12px">'+
+  var html = siteFilterBarHtml(semuaMons) + '<div class="card" style="padding:12px">'+
     '<b>Ringkasan scope Anda</b>'+
     (ov.periode ? '<span class="badge" style="background:#5E5E5E;margin-left:6px">'+esc(ov.periode)+'</span>' : '')+
     '<div class="sub" style="margin-top:4px">'+
@@ -2730,6 +2851,7 @@ function renderMonitorTab(el) {
     html += '<div class="card">'+
       '<div class="cardTop"><b>'+esc(m.name||m.id)+'</b>'+
         (m.section?'<span class="badge" style="background:#334155">'+esc(m.section)+'</span>':'')+
+        siteBadgeHtml(m)+
       '</div>'+
       '<div class="cardBody">'+esc(m.id)+'<br>'+
         '📝 '+(m.pending_mechanic_work||0)+' · ⏳ L1 '+(m.pending_l1||0)+
@@ -3065,15 +3187,18 @@ function renderApprovalTab(el) {
 /** Riwayat WO ditolak / dibatalkan — TANPA angka poin (sudah nol, dan
     menampilkannya hanya memancing salah paham "kok dapat poin?"). */
 function renderRejectedList(){
-  var l = S.rejected || [];
-  if (!l.length) return '<div class="empty">Belum ada WO ditolak/dibatalkan.<br>Tekan 🔄 Refresh saat online.</div>';
-  var html='<div class="sub">'+l.length+' WO ditolak/dibatalkan (maks 100 terbaru)</div>';
+  var semua = S.rejected || [];
+  if (!semua.length) return '<div class="empty">Belum ada WO ditolak/dibatalkan.<br>Tekan 🔄 Refresh saat online.</div>';
+  var l = filterBySite(semua);
+  var html=siteFilterBarHtml(semua)+'<div class="sub">'+l.length+' WO ditolak/dibatalkan (maks 100 terbaru)</div>';
+  if (!l.length) return html + '<div class="empty">Tidak ada WO ditolak pada site ini.</div>';
   l.forEach(function(wo){
     var batal = String(wo.status) === 'cancelled';
     html+='<div class="card"><div class="cardTop"><b>'+esc(wo.wo_number)+'</b>'+
       '<span class="badge" style="background:'+(batal?'#6b7280':'#b91c1c')+'">'+(batal?'🗑 Dibatalkan':'❌ Ditolak')+'</span>'+
       (wo.section?'<span class="badge" style="background:#334155">'+esc(wo.section)+'</span>':'')+
-      (wo.is_others?'<span class="badge" style="background:'+WARNA.others+'">Others</span>':'')+'</div>'+
+      (wo.is_others?'<span class="badge" style="background:'+WARNA.others+'">Others</span>':'')+
+      siteBadgeHtml(wo)+'</div>'+
       '<div class="cardBody"><b>'+esc(wo.component_name||'-')+'</b>'+
       '<div class="woInfo">'+
         '<span class="k">Unit</span><span class="v">'+esc(wo.unit_name||'-')+'</span>'+
@@ -3207,11 +3332,15 @@ function ketBar(wo, isL2) {
 function cancelBtn(wo){ return '<button class="big secondary" onclick="event.stopPropagation(); openCancelForm(\''+esc(String(wo.id))+'\',\''+esc(String(wo.wo_number))+'\')">🗑 Batalkan WO</button>'; }
 /* ── TRANSFER WO: keputusan L1 (offline-capable) ── */
 function renderTransferList(){
-  if (!S.transfers.length) return '<div class="empty">Tidak ada permintaan transfer dalam scope Anda.</div>';
-  var mechs = (S.refs && S.refs.mechanics) || [];
-  var html = '<div class="sub">'+S.transfers.length+' permintaan menunggu keputusan</div>';
+  var semua = S.transfers || [];
+  if (!semua.length) return '<div class="empty">Tidak ada permintaan transfer dalam scope Anda.</div>';
+  var daftarTr = filterBySite(semua);
+  var html = siteFilterBarHtml(semua) + '<div class="sub">'+daftarTr.length+' permintaan menunggu keputusan</div>';
+  if (!daftarTr.length) return html + '<div class="empty">Tidak ada permintaan transfer pada site ini.</div>';
 
-  S.transfers.forEach(function(tr){
+  daftarTr.forEach(function(tr){
+    var trRefs = refsUntukSite(tr._site);
+    var mechs = (trRefs && trRefs.mechanics) || [];
     var qop = queuedOpFor(tr.wo_id);
     var opts = mechs.map(function(m){
       return '<option value="'+esc(m.mechanic_id)+'">'+esc(m.mechanic_name)+' ('+esc(m.mechanic_id)+')</option>';
@@ -3220,7 +3349,8 @@ function renderTransferList(){
 
     html += '<div class="card"><div class="cardTop"><b>'+esc(tr.wo_number)+'</b>'+
       '<span class="badge" style="background:#dd6b20">🔁 TRANSFER</span>'+
-      (tr.section?'<span class="badge" style="background:#334155">'+esc(tr.section)+'</span>':'')+'</div>'+
+      (tr.section?'<span class="badge" style="background:#334155">'+esc(tr.section)+'</span>':'')+
+      siteBadgeHtml(tr)+'</div>'+
       '<div class="cardBody">'+
         'Diminta oleh <b>'+esc(tr.requested_by_name)+'</b><br>'+
         (tr.keterangan ? '📝 '+esc(tr.keterangan)+'<br>' : '')+
@@ -3264,7 +3394,7 @@ function queueApproveTransfer(woId, woNumber){
   var targets = _trSelected(woId);
   if (!targets.length) { toast('Pilih minimal satu mekanik penerima'); return; }
   if (!confirm('Setujui transfer '+woNumber+' ke '+targets.length+' mekanik?\n\nJam sesi mekanik sebelumnya akan DIHITUNG, dan semua penerima dapat poin penuh.')) return;
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'approve_transfer', wo_id:woId, wo_number:woNumber,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'approve_transfer', site:siteOfWoId(woId), wo_id:woId, wo_number:woNumber,
     payload:{wo_id:woId, target_mechanic_ids:targets},
     status:'queued', created_at:new Date().toISOString() };
   obPut(op).then(refreshOutbox).then(function(){
@@ -3280,7 +3410,7 @@ function queueRejectTransfer(woId, woNumber){
   var reason = prompt('Alasan menolak transfer:');
   if (!reason || !reason.trim()) { toast('Alasan wajib diisi'); return; }
   if (!confirm('Tolak transfer '+woNumber+'?\n\nSesi kerja mekanik yang mengajukan akan HANGUS.')) return;
-  var op = { op_id:uuid(), seq:(_enqSeq++), action:'reject_transfer', wo_id:woId, wo_number:woNumber,
+  var op = { op_id:uuid(), seq:(_enqSeq++), action:'reject_transfer', site:siteOfWoId(woId), wo_id:woId, wo_number:woNumber,
     payload:{wo_id:woId, reason:reason.trim()},
     status:'queued', created_at:new Date().toISOString() };
   obPut(op).then(refreshOutbox).then(function(){
@@ -3316,7 +3446,6 @@ function tahapSaya() {
 }
 
 /* ── BULK APPROVAL (L1/L2) & COMPACT VIEW ── */
-var MAX_BULK_SELECT = 50;
 var selectedWoMap = {};
 var expandedWoMap = {};
 var bulkRunning = false;
@@ -3326,11 +3455,6 @@ function onWoSelectChange(woId, isChecked) {
   var sid = String(woId);
   var prevCount = Object.keys(selectedWoMap).length;
   if (isChecked) {
-    if (prevCount >= MAX_BULK_SELECT && !selectedWoMap[sid]) {
-      _syncCardSelectionUI(sid, false);
-      toast('Batas Maksimum 50 WO: Maksimal 50 Work Order yang dapat dipilih sekaligus untuk menjaga kestabilan sistem.');
-      return;
-    }
     var found = null;
     for (var i = 0; i < (S.pending || []).length; i++) {
       if (String(S.pending[i].id) === sid) { found = S.pending[i]; break; }
@@ -3379,38 +3503,18 @@ function toggleSelectAllPending() {
   var daftar = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
   if (!daftar.length) return;
 
-  var curSel = 0;
-  daftar.forEach(function(w){ if (selectedWoMap[String(w.id)]) curSel++; });
-
-  if (daftar.length > MAX_BULK_SELECT) {
-    if (curSel >= MAX_BULK_SELECT) {
-      selectedWoMap = {};
-      toast('Semua pilihan WO dibatalkan');
-    } else {
-      selectedWoMap = {};
-      for (var i = 0; i < MAX_BULK_SELECT; i++) {
-        var w = daftar[i];
-        selectedWoMap[String(w.id)] = Object.assign({}, w, {
-          safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
-          mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
-        });
-      }
-      toast('Batas kuota 50 WO telah tercapai (50 WO pertama dipilih)');
-    }
+  var allChecked = daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
+  if (allChecked) {
+    selectedWoMap = {};
+    toast('Semua pilihan WO dibatalkan');
   } else {
-    var allChecked = daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
-    if (allChecked) {
-      selectedWoMap = {};
-      toast('Semua pilihan WO dibatalkan');
-    } else {
-      daftar.forEach(function(w){
-        selectedWoMap[String(w.id)] = Object.assign({}, w, {
-          safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
-          mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
-        });
+    daftar.forEach(function(w){
+      selectedWoMap[String(w.id)] = Object.assign({}, w, {
+        safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
+        mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
       });
-      toast(daftar.length + ' WO berhasil dipilih');
-    }
+    });
+    toast(daftar.length + ' WO berhasil dipilih');
   }
   renderAll();
 }
@@ -3428,7 +3532,7 @@ function updateBulkBarUI() {
   var bar = document.getElementById('bulkFloatingBar');
   var badge = document.getElementById('bulkSelectedBadge');
   var countText = document.getElementById('bulkApproveCountText');
-  if (badge) badge.textContent = '[ ' + count + ' / ' + MAX_BULK_SELECT + ' ] WO Dipilih';
+  if (badge) badge.textContent = '[ ' + count + ' ] WO Dipilih';
   if (countText) countText.textContent = count;
   if (bar) {
     if (count > 0 && S.tab === 'approval' && (S.appSub === 'pending' || !S.appSub)) {
@@ -3450,74 +3554,54 @@ function updateBulkBarUI() {
     });
     var milikSaya = _tahap ? S.pending.filter(function(wo){ return String(wo.status) === _tahap; }) : S.pending;
     var daftar = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
-    if (daftar.length > MAX_BULK_SELECT) {
-      var is50Selected = count >= MAX_BULK_SELECT;
-      btnSelAll.textContent = is50Selected ? '✖️ Batal Pilih (50 WO)' : '☑️ Pilih 50 WO Pertama';
-      btnSelAll.className = 'mini ' + (is50Selected ? '' : 'gray');
-    } else {
-      var allChecked = daftar.length > 0 && count >= daftar.length && daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
-      btnSelAll.textContent = allChecked ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini';
-      btnSelAll.className = 'mini ' + (allChecked ? '' : 'gray');
-    }
+    var allChecked = daftar.length > 0 && count >= daftar.length && daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
+    btnSelAll.textContent = allChecked ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini';
+    btnSelAll.className = 'mini ' + (allChecked ? '' : 'gray');
   }
 }
 
-/* ── DETAIL EXPAND & QUICK ACTIONS ── */
-function toggleWoDetail(woId) {
+/* ── DETAIL POPUP MODAL & QUICK ACTIONS ── */
+function openWoDetailModal(woId) {
   var sid = String(woId);
-  var detailEl = document.getElementById('wo_detail_' + sid);
-  var btnEl = document.getElementById('btn_detail_toggle_' + sid);
-  if (!detailEl) return;
-  var isExpanded = detailEl.style.display !== 'none';
-  if (isExpanded) {
-    detailEl.style.display = 'none';
-    delete expandedWoMap[sid];
-    if (btnEl) btnEl.innerHTML = '👁️ Lihat Detail';
-  } else {
-    detailEl.style.display = 'block';
-    expandedWoMap[sid] = true;
-    if (btnEl) btnEl.innerHTML = '🔼 Tutup Detail';
+  var wo = null;
+  for (var i = 0; i < (S.pending || []).length; i++) {
+    if (String(S.pending[i].id) === sid) { wo = S.pending[i]; break; }
   }
-  updateToggleAllBtnUI();
+  if (!wo) return;
+  var isL2 = (wo.status === 'pending_superintendent');
+  var titleEl = document.getElementById('woDetailModalTitle');
+  var subEl = document.getElementById('woDetailModalSub');
+  var bodyEl = document.getElementById('woDetailModalBody');
+  var btnEdit = document.getElementById('woDetailBtnEdit');
+  var btnReturn = document.getElementById('woDetailBtnReturn');
+  if (titleEl) titleEl.textContent = wo.wo_number || sid;
+  if (subEl) subEl.textContent = (wo.created_at_str || '-') + ' · ' + (isL2 ? 'Level 2' : 'Level 1');
+  if (bodyEl) bodyEl.innerHTML = renderWoDetailContent(wo, isL2, sid);
+  if (btnEdit) {
+    btnEdit.onclick = function() {
+      closeModal('woDetailModal');
+      quickEditWo(sid);
+    };
+  }
+  if (btnReturn) {
+    btnReturn.onclick = function() {
+      closeModal('woDetailModal');
+      quickReturnWo(sid, wo.wo_number);
+    };
+  }
+  showModal('woDetailModal');
+}
+
+function toggleWoDetail(woId) {
+  openWoDetailModal(woId);
 }
 
 function toggleAllWoDetails() {
-  var btn = document.getElementById('btnToggleAllDetails');
-  var allPanes = document.querySelectorAll('.compact-detail-pane');
-  if (!allPanes.length) return;
-  
-  var anyClosed = false;
-  allPanes.forEach(function(pane) {
-    if (pane.style.display === 'none') anyClosed = true;
-  });
-
-  allPanes.forEach(function(pane) {
-    var id = pane.getAttribute('data-wo-id');
-    var btnToggle = document.getElementById('btn_detail_toggle_' + id);
-    if (anyClosed) {
-      pane.style.display = 'block';
-      expandedWoMap[id] = true;
-      if (btnToggle) btnToggle.innerHTML = '🔼 Tutup Detail';
-    } else {
-      pane.style.display = 'none';
-      delete expandedWoMap[id];
-      if (btnToggle) btnToggle.innerHTML = '👁️ Lihat Detail';
-    }
-  });
-
-  if (btn) btn.innerHTML = anyClosed ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail';
+  // Detail sekarang berbentuk pop-up modal per WO.
 }
 
 function updateToggleAllBtnUI() {
-  var btn = document.getElementById('btnToggleAllDetails');
-  if (!btn) return;
-  var allPanes = document.querySelectorAll('.compact-detail-pane');
-  if (!allPanes.length) return;
-  var allOpen = true;
-  allPanes.forEach(function(p) {
-    if (p.style.display === 'none') allOpen = false;
-  });
-  btn.innerHTML = allOpen ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail';
+  // Tidak dipakai lagi sejak detail dipindah ke pop-up modal.
 }
 
 function quickEditWo(woId) {
@@ -3541,6 +3625,7 @@ function quickReturnWo(woId, woNumber) {
     op_id: uuid(),
     seq: (_enqSeq++),
     action: 'reject',
+    site: wo._site || siteOfWoId(wo.id),
     wo_id: wo.id,
     wo_number: wo.wo_number || wo.id,
     payload: { wo_id: wo.id, stage: stage, reason: 'Revisi: ' + reason.trim() },
@@ -3701,6 +3786,7 @@ function startBulkApprovalQueue() {
       op_id: uuid(),
       seq: (_enqSeq++),
       action: action,
+      site: item._site || siteOfWoId(item.id),
       wo_id: item.id,
       wo_number: item.wo_number || item.id,
       payload: {
@@ -3733,9 +3819,6 @@ function startBulkApprovalQueue() {
     });
     clearSelectedWos();
     renderAll();
-
-    // 4. Daftarkan Background Sync peramban (Chrome / Edge / Android SW)
-    requestBgSync();
 
     // 5. Buka Modal Progress Real-Time
     var progressFill = document.getElementById('bulkProgressFill');
@@ -3820,7 +3903,7 @@ function startBulkApprovalQueue() {
         if (logBox) logBox.scrollTop = logItem.offsetTop - logBox.offsetTop;
       }
 
-      api(op.action, op.payload, op.op_id).then(function(res) {
+      api(op.action, op.payload, op.op_id, op.site || siteOfWoId(op.wo_id)).then(function(res) {
         if (res && res.success) {
           okCount++;
           op.status = 'done';
@@ -3829,6 +3912,13 @@ function startBulkApprovalQueue() {
           if (logItem) {
             logItem.className = 'bulk-log-item success';
             logItem.innerHTML = '<span>✅ ' + esc(op.wo_number) + '</span><span>Berhasil disetujui ✓</span>';
+          }
+        } else if (res && res.retry_later) {
+          op.status = 'queued';
+          requestBgSync();
+          if (logItem) {
+            logItem.className = 'bulk-log-item running';
+            logItem.innerHTML = '<span>⏳ ' + esc(op.wo_number) + '</span><span style="color:#d97706">Server ramai — dicoba ulang otomatis</span>';
           }
         } else {
           failCount++;
@@ -3895,35 +3985,35 @@ function renderPendingList(){
   var milikSaya = _tahap
     ? S.pending.filter(function(wo){ return String(wo.status) === _tahap; })
     : S.pending;
-  var daftar = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
-  var tertahan = milikSaya.length - daftar.length;
+  var daftarSemua = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
+  var tertahan = milikSaya.length - daftarSemua.length;
 
-  if (!daftar.length) {
+  if (!daftarSemua.length) {
     return '<div class="empty">Tidak ada WO pending dalam scope Anda.' +
            (tertahan ? '<br><span class="sub">' + tertahan + ' keputusan sedang dikirim.</span>' : '') + '</div>';
   }
 
+  var daftar = filterBySite(daftarSemua);
+  var filterBar = siteFilterBarHtml(daftarSemua);
+  if (!daftar.length) {
+    return filterBar + '<div class="empty">Tidak ada WO pending pada site ini.</div>';
+  }
+
   var selCount = 0;
   daftar.forEach(function(w){ if (selectedWoMap[String(w.id)]) selCount++; });
-  var is50Limit = daftar.length > MAX_BULK_SELECT;
-  var allSelected = is50Limit ? (selCount >= MAX_BULK_SELECT) : (daftar.length > 0 && selCount === daftar.length);
+  var allSelected = (daftar.length > 0 && selCount === daftar.length);
 
   var anyExpanded = false;
   daftar.forEach(function(w){ if (expandedWoMap[String(w.id)]) anyExpanded = true; });
 
-  var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">' +
+  var html = filterBar + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">' +
     '<div>' +
       '<div class="sub" style="margin:0;font-weight:700;color:var(--text);font-size:13px">' + daftar.length + ' WO Menunggu Approval' +
         (tertahan ? ' · <span style="color:#B45309">' + tertahan + ' antre kirim</span>' : '') + '</div>' +
-      (is50Limit ? '<div style="font-size:11px;color:#d97706;margin-top:2px">Maksimal ' + MAX_BULK_SELECT + ' WO per sesi bulk approval</div>' : '') +
     '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="mini ' + (allSelected ? '' : 'gray') + '" id="btnSelectAllWo" onclick="toggleSelectAllPending()">' +
-        (is50Limit ? (allSelected ? '✖️ Batal Pilih (50 WO)' : '☑️ Pilih 50 WO Pertama')
-                   : (allSelected ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini')) +
-      '</button>' +
-      '<button type="button" class="mini gray" id="btnToggleAllDetails" onclick="toggleAllWoDetails()">' +
-        (anyExpanded ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail') +
+        (allSelected ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini') +
       '</button>' +
     '</div>' +
   '</div>';
@@ -3975,83 +4065,87 @@ function renderPendingList(){
       var tlLbl = _kapital(atl.label || atl.status || 'On Time');
       tlBadge = '<span class="badge" style="background:' + tlBg + ';font-size:10px;padding:2px 6px">' + esc(tlLbl) + '</span>';
     }
-    var teamSummary = (wo.team_names && wo.team_names.length)
-      ? wo.team_names.map(function(n){ return esc(n); }).join(', ')
+    var teamNamesArr = (wo.team_names && wo.team_names.length)
+      ? wo.team_names.filter(Boolean)
+      : (Array.isArray(wo.team)
+          ? wo.team.map(function(m){ return typeof m === 'string' ? m : (m.mechanic_name || m.name || ''); }).filter(Boolean)
+          : []);
+    var teamSummary = teamNamesArr.length
+      ? teamNamesArr.map(function(n){ return esc(n); }).join(', ')
       : (teamStr(wo.team) || '-');
-
-    // Kolom 5 (Aksi Cepat)
-    var btnDetailText = isExpanded ? '🔼 Tutup Detail' : '👁️ Lihat Detail';
+    var teamRepText = '-';
+    if (teamNamesArr.length === 1) {
+      teamRepText = esc(teamNamesArr[0]);
+    } else if (teamNamesArr.length > 1) {
+      teamRepText = esc(teamNamesArr[0]) + ' +' + (teamNamesArr.length - 1) + ' org';
+    } else if (teamSummary && teamSummary !== '-') {
+      teamRepText = teamSummary;
+    }
 
     html += '<div class="compact-wo-item' + (isSelected ? ' selected-wo-card' : '') + '" id="wo_card_' + esc(wid) + '" onclick="onCardClick(event, \'' + esc(wid) + '\')">' +
-      // Header Bar: Checkbox + WO Info + Badges (Kiri), Semua Aksi (Kanan)
-      '<div class="compact-card-header">' +
-        '<div class="compact-header-left">' +
-          '<label class="wo-chk-wrap" onclick="event.stopPropagation()" title="Pilih untuk Bulk Approve">' +
-            '<input type="checkbox" class="wo-select-chk" data-wo-id="' + esc(wid) + '" ' + (isSelected ? 'checked' : '') + ' onchange="onWoSelectChange(\'' + esc(wid) + '\', this.checked)">' +
-          '</label>' +
-          '<div>' +
-            '<span class="c-wo-num">' + esc(wo.wo_number || wid) + '</span>' +
-            '<span class="c-wo-time" style="margin-left:6px">' + esc(wo.created_at_str || '-') + '</span>' +
+      '<div class="compact-card-split">' +
+        // Sisi Kiri: Info Ringkas (ID WO, Unit, Pekerjaan, Durasi & Tim)
+        '<div class="compact-card-info">' +
+          '<div class="c-row-head">' +
+            '<label class="wo-chk-wrap" onclick="event.stopPropagation()" title="Pilih untuk Bulk Approve">' +
+              '<input type="checkbox" class="wo-select-chk" data-wo-id="' + esc(wid) + '" ' + (isSelected ? 'checked' : '') + ' onchange="onWoSelectChange(\'' + esc(wid) + '\', this.checked)">' +
+            '</label>' +
+            '<div class="c-row-head-text">' +
+              '<div class="c-wo-top-line">' +
+                '<span class="c-wo-num">' + esc(wo.wo_number || wid) + '</span>' +
+                '<span class="c-wo-time">' + esc(wo.created_at_str || '-') + '</span>' +
+              '</div>' +
+              '<div class="c-badges-wrap">' +
+                levelBadge +
+                warningBadges.join('') +
+                siteBadgeHtml(wo) +
+              '</div>' +
+            '</div>' +
           '</div>' +
-          '<div class="c-badges-wrap" style="margin-left:4px">' +
-            levelBadge +
-            warningBadges.join('') +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">🚜 UNIT &amp; LOKASI</div>' +
+            '<div class="c-info-line">' +
+              '<span class="c-unit-title">' + esc(wo.unit_name || wo.unit_id || '-') + '</span>' +
+              (wo.unit_name && wo.unit_id ? '<span class="c-sub-inline">(' + esc(wo.unit_id) + ')</span>' : '') +
+              locBadge +
+            '</div>' +
+          '</div>' +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">📁 PEKERJAAN</div>' +
+            '<div class="c-job-name" title="' + compName + '">' + compName + '</div>' +
+            '<div class="c-sub-info">Part: ' + partNum + ' · ' + secName + '</div>' +
+          '</div>' +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">⏱️ DURASI &amp; TIM</div>' +
+            '<div class="c-dur-line">' +
+              '<span class="c-duration-text">' + durText + '</span>' +
+              tlBadge +
+            '</div>' +
+            '<div class="c-team-rep" title="' + teamSummary + '">👥 ' + teamRepText + '</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="compact-header-actions">' +
-          '<button type="button" class="btn-detail-toggle" id="btn_detail_toggle_' + esc(wid) + '" onclick="event.stopPropagation(); toggleWoDetail(\'' + esc(wid) + '\')">' + btnDetailText + '</button>' +
+        // Sisi Kanan: 6 Tombol Aksi Vertikal (Detail, Approve, Edit, Kembalikan, Tolak, Batal)
+        '<div class="compact-card-actions-col">' +
+          '<button type="button" class="btn-detail-toggle" onclick="event.stopPropagation(); openWoDetailModal(\'' + esc(wid) + '\')">👁️ Detail</button>' +
           '<button type="button" class="btn-act-approve" onclick="event.stopPropagation(); openApproveForm(\'' + esc(wid) + '\')">✓ Approve</button>' +
           '<button type="button" class="btn-act-icon" title="Edit Override" onclick="event.stopPropagation(); quickEditWo(\'' + esc(wid) + '\')">✏️ Edit</button>' +
           '<button type="button" class="btn-act-icon" title="Kembalikan (Minta Revisi)" onclick="event.stopPropagation(); quickReturnWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">↩ Kembalikan</button>' +
-          '<button type="button" class="btn-act-icon danger" title="Batalkan WO" onclick="event.stopPropagation(); openCancelForm(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">🚫 Batal</button>' +
           '<button type="button" class="btn-act-icon danger" title="Tolak WO" onclick="event.stopPropagation(); quickRejectWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">✗ Tolak</button>' +
+          '<button type="button" class="btn-act-icon danger" title="Batalkan WO" onclick="event.stopPropagation(); openCancelForm(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">🚫 Batal</button>' +
         '</div>' +
       '</div>' +
-
-      // Body Grid: 4 Kolom Informasi Tertata
-      '<div class="compact-card-body">' +
-        // Kolom 1: Unit & Lokasi
-        '<div class="c-col">' +
-          '<div class="c-cell-k">🚜 UNIT & LOKASI</div>' +
-          '<div class="c-unit-title">' + esc(wo.unit_name || wo.unit_id || '-') + '</div>' +
-          (wo.unit_name && wo.unit_id ? '<div class="c-sub-info">ID: ' + esc(wo.unit_id) + '</div>' : '') +
-          '<div style="margin-top:2px">' + locBadge + '</div>' +
-        '</div>' +
-
-        // Kolom 2: Pekerjaan
-        '<div class="c-col">' +
-          '<div class="c-cell-k">📁 PEKERJAAN</div>' +
-          '<div class="c-job-name" title="' + compName + '">' + compName + '</div>' +
-          '<div class="c-sub-info">Part: ' + partNum + '</div>' +
-          '<div style="font-size:11px;color:var(--text-secondary);font-weight:600">' + secName + '</div>' +
-        '</div>' +
-
-        // Kolom 3: Durasi & Timeliness
-        '<div class="c-col">' +
-          '<div class="c-cell-k">⏱️ DURASI & TARGET</div>' +
-          '<div class="c-duration-text">' + durText + '</div>' +
-          '<div style="display:flex;align-items:center;gap:4px;margin-top:2px">' + tlBadge + '</div>' +
-        '</div>' +
-
-        // Kolom 4: Tim Mekanik
-        '<div class="c-col">' +
-          '<div class="c-cell-k">👥 TIM MEKANIK</div>' +
-          '<div class="c-team-summary" title="' + teamSummary + '">' + teamSummary + '</div>' +
-        '</div>' +
-      '</div>' +
-
-      // Expandable Detail Accordion Pane
-      renderWoDetailPane(wo, isL2, wid) +
     '</div>';
   });
 
   return html;
 }
 
-function renderWoDetailPane(wo, isL2, wid) {
-  var isExpanded = !!expandedWoMap[wid];
-  var html = '<div class="compact-detail-pane" id="wo_detail_' + esc(wid) + '" data-wo-id="' + esc(wid) + '" style="' + (isExpanded ? 'display:block' : 'display:none') + '">';
+function renderWoDetailContent(wo, isL2, wid) {
+  var html = '';
 
   // 1. Peringatan WO Kembar
   var twinInfo = wo.duplicate_warning || wo.twin_warning || wo.twin_info;
@@ -4136,18 +4230,16 @@ function renderWoDetailPane(wo, isL2, wid) {
   var team = wo.team || [];
   html += '<div class="detail-team-box">' +
     '<div style="display:flex;justify-content:space-between;align-items:center">' +
-      '<b style="font-size:11px;text-transform:uppercase;color:var(--text-secondary)">👥 Tim Mekanik &amp; Persentase Kontribusi:</b>' +
+      '<b style="font-size:11px;text-transform:uppercase;color:var(--text-secondary)">👥 Tim Mekanik (Poin Penuh 100% per Mekanik):</b>' +
       '<span style="font-size:11px;color:var(--primary);font-weight:700">' + team.length + ' Mekanik</span>' +
     '</div>';
 
   if (team.length > 0) {
-    var sharePerMech = Math.round(100 / team.length);
     html += '<table class="team-table">' +
       '<thead>' +
         '<tr>' +
           '<th>Nama Mekanik</th>' +
           '<th>ID / NIK</th>' +
-          '<th style="text-align:right">Kontribusi</th>' +
           '<th style="text-align:right">Poin</th>' +
         '</tr>' +
       '</thead>' +
@@ -4155,12 +4247,10 @@ function renderWoDetailPane(wo, isL2, wid) {
     team.forEach(function(m) {
       var mName = (typeof m === 'string') ? m : esc(m.mechanic_name || m.name || '-');
       var mId = (typeof m === 'string') ? '-' : esc(m.mechanic_id || m.id || '-');
-      var mPct = (typeof m === 'object' && (m.share_pct || m.contribution_pct)) ? (m.share_pct || m.contribution_pct) : sharePerMech;
       html += '<tr>' +
         '<td><b>' + mName + '</b></td>' +
         '<td style="color:var(--text-secondary)">' + mId + '</td>' +
-        '<td style="text-align:right;font-weight:700;color:var(--primary)">' + mPct + '%</td>' +
-        '<td style="text-align:right;font-weight:700">' + (wo.base_points || 0) + ' pts</td>' +
+        '<td style="text-align:right;font-weight:700;color:var(--primary)">Poin Penuh (100%)</td>' +
       '</tr>';
     });
     html += '</tbody></table>';
@@ -4170,22 +4260,18 @@ function renderWoDetailPane(wo, isL2, wid) {
   }
   html += '</div>';
 
-  // Bottom action shortcut inside expanded detail
-  html += '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">' +
-    '<button type="button" class="mini" style="background:#10B981;color:#fff" onclick="event.stopPropagation(); openApproveForm(\'' + esc(wid) + '\')">✓ Approve WO Ini</button>' +
-    '<button type="button" class="mini secondary" onclick="event.stopPropagation(); toggleWoDetail(\'' + esc(wid) + '\')">🔼 Tutup Detail</button>' +
-  '</div>';
-
-  html += '</div>';
   return html;
 }
 function renderActiveList(){
-  if (!S.active.length) return '<div class="empty">Tidak ada WO aktif (belum di-submit mekanik).</div>';
-  var html='<div class="sub">'+S.active.length+' WO aktif — belum di-submit mekanik</div>';
-  S.active.forEach(function(wo){
+  var semua = S.active || [];
+  if (!semua.length) return '<div class="empty">Tidak ada WO aktif (belum di-submit mekanik).</div>';
+  var daftar = filterBySite(semua);
+  var html=siteFilterBarHtml(semua)+'<div class="sub">'+daftar.length+' WO aktif — belum di-submit mekanik</div>';
+  if (!daftar.length) return html + '<div class="empty">Tidak ada WO aktif pada site ini.</div>';
+  daftar.forEach(function(wo){
     var othersBadge = wo.is_others ? '<span class="badge" style="background:'+WARNA.others+'">Others</span>' : '';
     html+='<div class="card"><div class="cardTop"><b>'+esc(wo.wo_number)+'</b><span class="badge" style="background:#5E5E5E">📝 Belum diisi</span>'+
-      (wo.section?'<span class="badge" style="background:#334155">'+esc(wo.section)+'</span>':'')+othersBadge+'</div>'+
+      (wo.section?'<span class="badge" style="background:#334155">'+esc(wo.section)+'</span>':'')+othersBadge+siteBadgeHtml(wo)+'</div>'+
       // Label–nilai sejajar, sama seperti kartu approval. Unit WAJIB ada:
       // tanpa itu approver tahu pekerjaannya apa tapi tidak tahu di alat mana.
       '<div class="cardBody"><b>'+esc(wo.component_name||'-')+'</b>'+
@@ -4202,15 +4288,18 @@ function renderActiveList(){
   return html;
 }
 function renderApprovedList(){
-  if (!S.approved.length) return '<div class="empty">Belum ada WO disetujui bulan ini.<br>Bulan sebelumnya diambil lewat Export Payroll.</div>';
+  var semua = S.approved || [];
+  if (!semua.length) return '<div class="empty">Belum ada WO disetujui bulan ini.<br>Bulan sebelumnya diambil lewat Export Payroll.</div>';
+  var daftar = filterBySite(semua);
   // Sebut batasnya terang-terangan: daftar ini BULAN BERJALAN, bukan seluruh
   // riwayat. Tanpa kalimat ini orang mencari WO bulan lalu lalu mengira hilang.
-  var html='<div class="sub">'+S.approved.length+' WO disetujui bulan ini (maks 100 terbaru) · bulan sebelumnya lewat Export Payroll</div>';
-  S.approved.forEach(function(wo){
+  var html=siteFilterBarHtml(semua)+'<div class="sub">'+daftar.length+' WO disetujui bulan ini (maks 100 terbaru) · bulan sebelumnya lewat Export Payroll</div>';
+  if (!daftar.length) return html + '<div class="empty">Tidak ada WO approved pada site ini.</div>';
+  daftar.forEach(function(wo){
     var othersBadge = wo.is_others ? '<span class="badge" style="background:'+WARNA.others+'">Others</span>' : '';
     var safety = wo.safety_incident ? '<span class="badge" style="background:#b91c1c">SAFETY</span>' : '';
     html+='<div class="card"><div class="cardTop"><b>'+esc(wo.wo_number)+'</b><span class="badge" style="background:#15803d">✅ Approved</span>'+
-      (wo.section?'<span class="badge" style="background:#334155">'+esc(wo.section)+'</span>':'')+othersBadge+safety+'</div>'+
+      (wo.section?'<span class="badge" style="background:#334155">'+esc(wo.section)+'</span>':'')+othersBadge+safety+siteBadgeHtml(wo)+'</div>'+
       '<div class="cardBody"><b>'+esc(wo.component_name||'-')+'</b>'+
       // Unit disebut di kartu approved. Sebelumnya tidak dikirim server sama
       // sekali, jadi saat menengok pekerjaan yang sudah selesai tak ada
@@ -4253,10 +4342,55 @@ window.addEventListener('offline',renderAll);
   });
 })();
 
+/* ── Serah-terima token dari pintu (abadiops.com) ───────────────────────────
+   Tambahan migrasi (keputusan Gabriel 29 Okt, nomor 10): pengguna sudah mengisi token dan
+   memilih "Aplikasi" di pintu, jadi layar login TIDAK ditampilkan sama sekali. Token dipakai
+   seperti hasil doLogin(): layar utama langsung tampil, ping memastikan peran, data disinkron.
+   Token dihapus dari alamat. Kalau HP ini sudah masuk dengan token lain, token itu TIDAK
+   diganti, karena antrean kirimannya bisa hilang saat logout. */
+var _masukDariPintu = false;
+function ambilTokenSerahan() {
+  var hash = location.hash || '';
+  var search = location.search || '';
+  var m = /(?:^#|&)token=([^&]+)/.exec(hash) || /[?&]token=([^&]+)/.exec(search);
+  if (!m) return '';
+  var t = '';
+  try { t = decodeURIComponent(m[1]).trim(); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  return t;
+}
+function masukDariPintu(t) {
+  if (!t) return;
+  if (S.token) {
+    if (S.token !== t) toast('Sudah masuk dengan token lain di HP ini. Logout dulu kalau mau ganti.');
+    return;
+  }
+  _masukDariPintu = true;
+  S.token = t;
+  showScreen('main');
+  requestNotifPermission(); requestPeriodicSync();
+  if (!navigator.onLine) { saveTokenOffline(t); return; }
+  api('ping').then(function(r) {
+    if (r.success) {
+      S.me = r.result;
+      S.role = (r.result && r.result.role) ? r.result.role : 'mechanic';
+      return kvSet('token',t).then(function() { return kvSet('me',S.me); })
+        .then(function() { return kvSet('role',S.role); })
+        .then(function() { if (S.role !== 'mechanic' || (S.me && S.me.wo_mandiri)) return pullRefs().catch(function(){}); })
+        .then(function() { showScreen('main'); renderAll(); syncNow(false); });
+    }
+    S.token = null;
+    document.documentElement.classList.remove('dari-pintu');
+    showScreen('login');
+    toast('❌ '+(r.error||'Token ditolak'));
+  }).catch(function() { saveTokenOffline(t); });
+}
+
 openDb().then(function() {
-  return Promise.all([kvGet('token'),kvGet('me'),kvGet('wos'),kvGet('refs'),kvGet('pending'),kvGet('last_sync'),kvGet('role'),kvGet('refs_at'),kvGet('active'),kvGet('approved'),kvGet('transfers'),kvGet('timer_states'),kvGet('monitoring'),kvGet('monitoring_overall'),kvGet('rejected')]);
+  return Promise.all([kvGet('token'),kvGet('me'),kvGet('wos'),kvGet('refs'),kvGet('pending'),kvGet('last_sync'),kvGet('role'),kvGet('refs_at'),kvGet('active'),kvGet('approved'),kvGet('transfers'),kvGet('timer_states'),kvGet('monitoring'),kvGet('monitoring_overall'),kvGet('rejected'),kvGet('refs_by_site')]);
 }).then(function(v) {
-  S.token=v[0]||null; S.me=v[1]||null; S.wos=v[2]||[]; S.refs=v[3]||null; S.pending=v[4]||[]; S.lastSync=v[5]||null; S.role=v[6]||'mechanic'; S.refsAt=v[7]||null; S.active=v[8]||[]; S.approved=v[9]||[]; S.transfers=v[10]||[]; S.timerStates=v[11]||{}; S.monitoring=v[12]||[]; S.monitoringOverall=v[13]||{}; S.rejected=v[14]||[];
+  S.token=v[0]||null; S.me=v[1]||null; S.wos=v[2]||[]; S.refs=v[3]||null; S.pending=v[4]||[]; S.lastSync=v[5]||null; S.role=v[6]||'mechanic'; S.refsAt=v[7]||null; S.active=v[8]||[]; S.approved=v[9]||[]; S.transfers=v[10]||[]; S.timerStates=v[11]||{}; S.monitoring=v[12]||[]; S.monitoringOverall=v[13]||{}; S.rejected=v[14]||[]; S.refsBySite=v[15]||{};
+  if (S.me && S.me.sites) S.createSite = homeSiteKode();
   return refreshOutbox();
 }).then(function() {
   if ('serviceWorker' in navigator) {
@@ -4283,15 +4417,17 @@ openDb().then(function() {
   // memperlihatkannya — berkedip sebentar lalu hilang, yang terbaca sebagai
   // aplikasi rusak, bukan sebagai medan yang memang ditiadakan.
   setelMeterCreate();
+  masukDariPintu(ambilTokenSerahan()); // sebelum layar dipilih: tanpa layar login (keputusan 29 Okt nomor 10)
   syncVersionFromCache().then(function(){ showScreen(S.token?'main':'login'); renderAll(); });
   showScreen(S.token?'main':'login');
+  document.documentElement.classList.remove('dari-pintu'); // anti-kedip cukup sampai layar pertama dipilih; sesudahnya layar login (token ditolak, logout) harus terlihat
   // Timer bisa masih berjalan dari sesi sebelumnya (state tersimpan di IndexedDB)
   startTimerTicker();
   if (S.token) requestPeriodicSync();
   // iOS: beforeinstallprompt tak pernah ada → tampilkan tombol Instal manual (panduan)
   if (IS_IOS && !IS_STANDALONE) { var _ib = document.getElementById('installBtn'); if (_ib) _ib.style.display = ''; }
   renderAll();
-  if (S.token && navigator.onLine) {
+  if (S.token && navigator.onLine && !_masukDariPintu) {
     // Refresh role dari server tiap buka (self-heal role lama yg salah — tanpa perlu logout/login).
     api('ping').then(function(r){
       if (r.success && r.result && r.result.role && r.result.role !== S.role) {
@@ -4299,8 +4435,10 @@ openDb().then(function() {
       }
       // Penanda WO mandiri bisa dinyalakan atau dicabut kapan saja di spreadsheet.
       // Ikut disegarkan, supaya tab Buat WO muncul/hilang tanpa logout.
-      if (r.success && r.result && (!S.me || !!S.me.wo_mandiri !== !!r.result.wo_mandiri)) {
-        if (!S.me) S.me = r.result; else S.me.wo_mandiri = !!r.result.wo_mandiri;
+      if (r.success && r.result && (!S.me || !!S.me.wo_mandiri !== !!r.result.wo_mandiri || JSON.stringify(S.me.sites || null) !== JSON.stringify(r.result.sites || null))) {
+        if (!S.me) S.me = r.result;
+        else { S.me.wo_mandiri = !!r.result.wo_mandiri; S.me.sites = r.result.sites; }
+        if (S.me.sites) S.createSite = homeSiteKode();
         kvSet('me', S.me); renderAll();
       }
     }).catch(function(){});

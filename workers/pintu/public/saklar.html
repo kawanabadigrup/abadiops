@@ -184,9 +184,101 @@
     .alert-info { background: #EFF6FF; color: #1E40AF; border: 1px solid #93C5FD; }
     .alert-warn { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
     .hidden { display: none !important; }
+
+    /* Pop-up notifikasi mengambang di pojok kanan atas */
+    .toast-stack {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      max-width: min(390px, calc(100vw - 36px));
+      pointer-events: none;
+    }
+    .toast-pop {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.78rem 0.95rem;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      line-height: 1.4;
+      font-weight: 500;
+      box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+      animation: toastSlideIn 0.2s ease-out;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast-pop.hiding { opacity: 0; transform: translateX(16px); }
+    .toast-pop-msg { flex: 1; word-break: break-word; }
+    .toast-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      opacity: 0.65;
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 0.15rem;
+    }
+    .toast-close:hover { opacity: 1; }
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Stabilkan kontainer & tabel agar tidak terpotong di desktop maupun mobile */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .container { width: 100%; }
+    .panel-card, .switch-card { min-width: 0; }
+    .panel-card > div[style*="overflow-x:auto"], .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Mobile-friendly layout */
+    @media (max-width: 768px) {
+      body { padding: 0.75rem; }
+      header { margin-bottom: 1rem; padding-bottom: 0.75rem; gap: 0.5rem; }
+      .logo { font-size: 1.05rem; line-height: 1.3; flex: 1 1 100%; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      .nav-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 0.35rem;
+        margin-bottom: 1rem;
+      }
+      .nav-tabs::-webkit-scrollbar { display: none; }
+      .nav-tab { white-space: nowrap; flex: 0 0 auto; padding: 0.5rem 0.8rem; font-size: 0.84rem; }
+      .panel-card, .switch-card { padding: 0.95rem; }
+      .panel-title { font-size: 0.98rem; gap: 0.5rem; }
+      .switch-grid { grid-template-columns: 1fr; gap: 0.9rem; }
+      .meta-row { gap: 0.5rem; flex-wrap: wrap; }
+      .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+      .kpi-box { padding: 0.7rem 0.8rem; }
+      .kpi-val { font-size: 1.15rem; }
+      .toolbar { flex-direction: column; align-items: stretch; gap: 0.6rem; padding: 0.75rem; }
+      .toolbar-item { min-width: 0; width: 100%; flex: none; }
+      .form-row { grid-template-columns: 1fr; gap: 0.65rem; }
+      .form-control { font-size: 16px; }
+      .modal-box { width: 96%; padding: 1.1rem; max-height: 92vh; }
+      .modal-actions { flex-wrap: wrap; }
+      .modal-actions .btn { flex: 1 1 auto; }
+      th, td { padding: 0.55rem 0.5rem; font-size: 0.8rem; }
+      .btn-sm { padding: 0.42rem 0.68rem; font-size: 0.78rem; }
+      #viewLogin { margin: 1.5rem auto; padding: 1.35rem; }
+      .toast-stack { top: 10px; right: 10px; left: 10px; max-width: none; }
+    }
   </style>
 </head>
 <body>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <div class="container">
     <header>
       <div class="logo">
@@ -254,6 +346,39 @@
               </thead>
               <tbody id="historyTableBody">
                 <tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Memuat riwayat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>Log Aktivitas Sistem MAR</span>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <select id="pilihRumahLogMar" class="form-control" aria-label="Pilih rumah untuk log MAR"></select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="muatLogMar()">🔄 Muat Log</button>
+            </div>
+          </div>
+          <div class="info-banner">
+            Menampilkan hingga 100 perubahan terbaru dari aktivitas aplikasi MAR dan Pusat Admin. Saat rumah masih memakai
+            GAS, catatan aplikasi muncul setelah sinkron cermin berikutnya. Riwayat pembalikan saklar tercatat pada tabel di atas.
+          </div>
+          <div id="logMarAlert" class="alert hidden"></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Rumah</th>
+                  <th>Sumber</th>
+                  <th>Perubahan</th>
+                  <th>Objek</th>
+                  <th>Oleh</th>
+                  <th>Rincian</th>
+                </tr>
+              </thead>
+              <tbody id="logMarBody">
+                <tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Pilih rumah lalu muat log.</td></tr>
               </tbody>
             </table>
           </div>
@@ -433,6 +558,7 @@
         <span id="judulModalBaris">Tambah / Ubah</span>
         <button type="button" class="btn btn-secondary btn-sm" onclick="tutupModalBaris()">✕</button>
       </div>
+      <div id="modalBarisAlert" class="alert alert-err hidden" style="margin-bottom:0.6rem;"></div>
       <div id="isiModalBaris" style="max-height:62vh; overflow:auto;"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" onclick="tutupModalBaris()">Batal</button>
@@ -458,8 +584,13 @@
     // Sumbernya RUMAH di wrangler.toml pintu dan config/rumah.json; panel tidak menulis daftar kamar sendiri.
     let DAFTAR_RUMAH = [];
 
+    function daftarRumahUtama() {
+      return DAFTAR_RUMAH.filter((r) => !r.latihan && !String(r.kode || '').startsWith('latihan_'));
+    }
+
     function rumahPertama() {
-      return (DAFTAR_RUMAH[0] && DAFTAR_RUMAH[0].kode) || '';
+      const u = daftarRumahUtama();
+      return (u[0] && u[0].kode) || '';
     }
 
     function profilRumah(kode) {
@@ -600,6 +731,14 @@
 
     function perbaruiDropdownRumah() {
       perbaruiTabRumah();
+      const logSelect = document.getElementById('pilihRumahLogMar');
+      if (logSelect) {
+        const pilihanLama = logSelect.value || 'semua';
+        const rumahAktif = DAFTAR_RUMAH.filter((r) => !r.latihan && !String(r.kode || '').startsWith('latihan_'));
+        logSelect.innerHTML = '<option value="semua">Semua rumah</option>' +
+          rumahAktif.map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)}</option>`).join('');
+        logSelect.value = pilihanLama === 'semua' || rumahAktif.some((r) => r.kode === pilihanLama) ? pilihanLama : 'semua';
+      }
     }
 
     // ── SAKLAR MIGRASI (docs/SAKLAR.md rancangan 14 Nov 2026; server: src/migrasi.js + src/saklar-do.js) ──────────
@@ -617,11 +756,37 @@
       membuka: ['MEMBUKA', 'badge-membuka', 'Peralihan kembali ke GAS: tidak ada penulis, kiriman HP ditahan'],
     };
 
+    function tampilToast(teks, jenis) {
+      if (!teks) return;
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const kelas = ({ ok: 'alert-success', success: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
+      const item = document.createElement('div');
+      item.className = 'toast-pop ' + kelas;
+      const msg = document.createElement('div');
+      msg.className = 'toast-pop-msg';
+      msg.textContent = teks;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-close';
+      btn.setAttribute('aria-label', 'Tutup');
+      btn.textContent = '×';
+      const tutup = () => {
+        item.classList.add('hiding');
+        setTimeout(() => item.remove(), 200);
+      };
+      btn.onclick = tutup;
+      item.appendChild(msg);
+      item.appendChild(btn);
+      stack.appendChild(item);
+      const durasi = (jenis === 'ok' || jenis === 'success' || jenis === 'info') ? 4500 : 7000;
+      setTimeout(tutup, durasi);
+    }
+
     function pesanMigrasi(teks, jenis) {
       const el = document.getElementById('migrasiAlert');
-      if (!teks) { el.classList.add('hidden'); return; }
-      el.className = 'alert alert-' + (jenis || 'info');
-      el.textContent = teks;
+      if (el) el.classList.add('hidden');
+      if (teks) tampilToast(teks, jenis || 'info');
     }
 
     async function ambilJson(url, opsi = {}) {
@@ -839,11 +1004,15 @@
 
     function pesan(idBox, teks, jenis) {
       const box = document.getElementById(idBox);
-      if (!box) return;
-      if (!teks) { box.classList.add('hidden'); return; }
-      box.textContent = teks;
-      box.className = 'alert ' + ({ ok: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
-      box.classList.remove('hidden');
+      if (idBox === 'modalBarisAlert' && box) {
+        if (!teks) { box.classList.add('hidden'); return; }
+        box.textContent = teks;
+        box.className = 'alert ' + ({ ok: 'alert-success', info: 'alert-info', warn: 'alert-warn' }[jenis] || 'alert-danger');
+        box.classList.remove('hidden');
+        return;
+      }
+      if (box) box.classList.add('hidden');
+      if (teks) tampilToast(teks, jenis);
     }
 
     function labelKolom(h, j) {
@@ -856,7 +1025,7 @@
     }
 
     function tombolRumah(bagian, aktif) {
-      return DAFTAR_RUMAH.map((r) => `<button type="button" class="btn btn-sm ${r.kode === aktif ? 'btn-primary' : 'btn-secondary'}" onclick="gantiRumah('${bagian}', '${escapeAttr(r.kode)}')">${escapeHtml(r.nama)} (${escapeHtml(r.skema || r.kode)})</button>`).join('');
+      return daftarRumahUtama().map((r) => `<button type="button" class="btn btn-sm ${r.kode === aktif ? 'btn-primary' : 'btn-secondary'}" onclick="gantiRumah('${bagian}', '${escapeAttr(r.kode)}')">${escapeHtml(r.nama)} (${escapeHtml(r.skema || r.kode)})</button>`).join('');
     }
 
     function gantiRumah(bagian, kode) {
@@ -875,7 +1044,7 @@
       const isi = (sel, aktif) => {
         const el = document.getElementById(sel);
         if (!el) return;
-        el.innerHTML = DAFTAR_RUMAH.map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)} (skema ${escapeHtml(r.skema || r.kode)})</option>`).join('');
+        el.innerHTML = daftarRumahUtama().map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)} (skema ${escapeHtml(r.skema || r.kode)})</option>`).join('');
         el.value = aktif;
       };
       isi('pilihRumahPengguna', RUMAH_PENGGUNA);
@@ -1044,6 +1213,68 @@
 
     // ── Form tambah/ubah baris (pengguna atau config) ──────────────
 
+    function tebakIdBerikutnya(daftarId, role) {
+      const polaRole = role === 'unit' ? /^unit/i : role === 'supervisor' ? /^spv/i : role === 'superintendent' ? /^(supt|spt)/i : /^(mech|mnt|ves|tyre)/i;
+      const kandidat = [];
+      for (const raw of daftarId) {
+        const s = String(raw || '').trim();
+        const m = s.match(/^(.*?)(\d+)$/);
+        if (m) {
+          kandidat.push({ id: s, prefix: m[1], num: parseInt(m[2], 10), pad: m[2].length, cocok: polaRole.test(m[1]) });
+        }
+      }
+      let cocok = kandidat.filter((k) => k.cocok);
+      if (!cocok.length) cocok = kandidat;
+      const perPrefix = {};
+      for (const k of cocok) {
+        if (!perPrefix[k.prefix] || k.num > perPrefix[k.prefix].num) perPrefix[k.prefix] = k;
+      }
+      const pilihan = Object.values(perPrefix).sort((a, b) => b.num - a.num)[0];
+      if (!pilihan) return role === 'unit' ? 'UNIT-001' : role === 'supervisor' ? 'SPV-001' : role === 'superintendent' ? 'SUPT-001' : 'MECH-001';
+      const nextNum = pilihan.num + 1;
+      const pad = Math.max(pilihan.pad, String(nextNum).length);
+      return pilihan.prefix + String(nextNum).padStart(pad, '0');
+    }
+
+    function kosongkanSelect(id) {
+      const el = document.getElementById(id);
+      if (!el || el.disabled) return;
+      el.value = '';
+      el.dispatchEvent(new Event('change'));
+    }
+
+    function cekPilihanBaru(el, namaKolom) {
+      if (el.value === '__baru__') {
+        const baru = prompt('Masukkan nilai baru untuk ' + namaKolom + ':');
+        if (baru && baru.trim()) {
+          const val = baru.trim();
+          let opt = Array.from(el.options).find((o) => o.value === val);
+          if (!opt) {
+            opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = val;
+            el.insertBefore(opt, el.lastElementChild);
+          }
+          opt.selected = true;
+          el.value = val;
+        } else {
+          el.value = '';
+        }
+      }
+    }
+
+    function saatRoleBerubah(el) {
+      if (!FORM || FORM.baris !== null) return;
+      const s = sheetUntuk(FORM.jenis);
+      if (!s) return;
+      const jId = s.kolom.findIndex((h) => String(h).trim() === 'mechanic_id');
+      if (jId < 0) return;
+      const elId = document.getElementById('f_' + jId);
+      if (!elId) return;
+      const daftarId = (s.baris || []).map((x) => x.tampil[jId]).filter(Boolean);
+      elId.value = tebakIdBerikutnya(daftarId, el.value || 'mechanic');
+    }
+
     function sheetUntuk(jenis) { return jenis === 'pengguna' ? DATA_PENGGUNA && DATA_PENGGUNA.pengguna : sheetConfigAktif(); }
     function dataUntuk(jenis) { return jenis === 'pengguna' ? DATA_PENGGUNA : DATA_CONFIG; }
 
@@ -1053,31 +1284,87 @@
       const b = baris ? s.baris.find((x) => x.baris === baris) : null;
       const awal = {};
       s.kolom.forEach((h, j) => { awal[h] = b ? b.tampil[j] : ''; });
+
+      // Auto-suggest ID berikutnya saat tambah baris baru (mechanic_id di Config_Mechanics, unit_id di Config_Units)
+      const isMechanics = (jenis === 'pengguna' || s.sheet === 'Config_Mechanics');
+      const isUnits = (s.sheet === 'Config_Units');
+      const idColName = isMechanics ? 'mechanic_id' : isUnits ? 'unit_id' : '';
+      const jId = idColName ? s.kolom.findIndex((h) => String(h).trim().toLowerCase() === idColName) : -1;
+      if (!b && jId >= 0 && !awal[s.kolom[jId]]) {
+        const daftarId = (s.baris || []).map((x) => x.tampil[jId]).filter(Boolean);
+        awal[s.kolom[jId]] = tebakIdBerikutnya(daftarId, isUnits ? 'unit' : 'mechanic');
+      }
+      if (!b && isMechanics) {
+        const jRole = s.kolom.findIndex((h) => String(h).trim().toLowerCase() === 'role');
+        if (jRole >= 0 && !awal[s.kolom[jRole]]) awal[s.kolom[jRole]] = 'mechanic';
+      }
+
       FORM = { jenis, sheet: s.sheet, versi: s.versi, baris: b ? b.baris : null, kunci: b ? b.tampil[0] : undefined, awal };
       document.getElementById('judulModalBaris').textContent = `${b ? 'Ubah baris ' + b.baris : 'Tambah baris'} · ${s.sheet} · ${d.nama}`;
       const peran = (dataUntuk('pengguna') || {}).peran || [];
-      const sectionDaftar = jenis === 'pengguna' ? ((DATA_PENGGUNA || {}).section || []) : [];
+      const sectionDaftar = ((d && d.section) || (DATA_PENGGUNA && DATA_PENGGUNA.section) || []).map((x) => Array.isArray(x) ? x[0] : x);
+      const posisiDaftar = (d && d.posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.posisi) || [];
+      const gradeDaftar = (d && d.grade) || (DATA_PENGGUNA && DATA_PENGGUNA.grade) || [];
+      const ratePosisi = (d && d.rate_posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.rate_posisi) || {};
+      const rateKeys = Object.keys(ratePosisi).sort((x, y) => (ratePosisi[x].rate - ratePosisi[y].rate) || x.localeCompare(y));
+
+      const pilihanKolom = {
+        position: posisiDaftar, posisi: posisiDaftar,
+        grade: gradeDaftar, golongan: gradeDaftar,
+        section: sectionDaftar,
+        unit_scope: [...sectionDaftar, 'global', 'others'],
+        unit_type: [],
+        unit_model: [],
+      };
+      function buatSelectPilihan(id, label, opsi, v, disabled) {
+        return `<div style="display:flex;gap:6px;align-items:center;"><select id="${id}" class="form-control" style="flex:1;" onchange="cekPilihanBaru(this, '${escapeHtml(label)}')"${disabled ? ' disabled title="Dihitung otomatis dari rumus spreadsheet"' : ''}>
+          <option value="">(kosong)</option>
+          ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+          <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
+        </select><button type="button" onclick="kosongkanSelect('${id}')" title="Kosongkan nilai" aria-label="Kosongkan ${escapeHtml(label)}"${disabled ? ' disabled' : ''} style="flex:0 0 auto;width:36px;height:36px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#64748b;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">✕</button></div>`;
+      }
+
       document.getElementById('isiModalBaris').innerHTML = s.kolom.map((h, j) => {
         // Sel berumus (🧮): dihitung otomatis seperti di spreadsheet (keputusan 15 Nov), tidak diisi langsung.
         const berumus = b ? ((s.rumus_sel || {})[b.baris] || []).includes(j) : (s.rumus_templat || []).includes(j);
-        const id = 'f_' + j, v = awal[h], nama = String(h).trim(), lbl = labelKolom(h, j) + (s.uang[j] ? ' 💰' : '') + (berumus ? ' 🧮' : '') + (j === 0 ? ' (kunci)' : '');
+        const id = 'f_' + j, v = awal[h], nama = String(h).trim().toLowerCase(), lbl = labelKolom(h, j) + (s.uang[j] ? ' 💰' : '') + (berumus ? ' 🧮' : '') + (j === 0 ? ' (kunci)' : '');
         let isian;
+        let catatanTambahan = '';
         if (s.jenis[j] === 'boolean') {
           isian = `<select id="${id}" class="form-control">${['', 'TRUE', 'FALSE'].map((o) => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '(kosong)'}</option>`).join('')}</select>`;
         } else if (jenis === 'pengguna' && nama === 'role' && peran.length) {
           const pilihan = peran.map(([pid]) => pid);
           if (v && !pilihan.includes(v)) pilihan.push(v);
-          isian = `<select id="${id}" class="form-control">${['', ...pilihan].map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml((peran.find((p) => p[0] === o) || [o, o || '(kosong)'])[1])}</option>`).join('')}</select>`;
+          isian = `<select id="${id}" class="form-control" onchange="saatRoleBerubah(this)">${['', ...pilihan].map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml((peran.find((p) => p[0] === o) || [o, o || '(kosong)'])[1])}</option>`).join('')}</select>`;
+        } else if (nama === 'position' && rateKeys.length) {
+          const vNorm = String(v || '').trim().toLowerCase();
+          const opsiRate = rateKeys.map((k) => {
+            const info = ratePosisi[k];
+            const teks = `${k} — Rp ${Number(info.rate).toLocaleString('id-ID')}/poin${info.deskripsi ? ' (' + info.deskripsi + ')' : ''}`;
+            return `<option value="${escapeHtml(k)}" ${k === vNorm ? 'selected' : ''}>${escapeHtml(teks)}</option>`;
+          }).join('');
+          const tidakCocok = vNorm && vNorm !== '-' && !Object.prototype.hasOwnProperty.call(ratePosisi, vNorm)
+            ? `<option value="${escapeHtml(v)}" selected>⚠️ ${escapeHtml(v)} (tidak ada rate_${escapeHtml(vNorm)} — jatuh ke Rp 1!)</option>` : '';
+          isian = `<select id="${id}" class="form-control"><option value="" ${!vNorm ? 'selected' : ''}>(kosong — khusus non-mekanik)</option>${vNorm === '-' ? '<option value="-" selected>- (non-mekanik)</option>' : ''}${opsiRate}${tidakCocok}</select>`;
+          catatanTambahan = '<div style="font-size:0.75rem; color:var(--text-muted);">💰 Kunci ke rate_&lt;position&gt; di Config_BaseSettings. Wajib diisi untuk mekanik agar tidak jatuh ke Rp 1/poin.</div>';
+        } else if (Object.prototype.hasOwnProperty.call(pilihanKolom, nama)) {
+          const dariSheet = (s.baris || []).map((x) => String(x.tampil[j] || '').trim()).filter(Boolean);
+          const opsi = Array.from(new Set([...pilihanKolom[nama], ...dariSheet, v])).filter(Boolean);
+          isian = (opsi.length || nama === 'unit_type' || nama === 'unit_model' || nama === 'unit_scope')
+            ? buatSelectPilihan(id, labelKolom(h, j), opsi, v, berumus)
+            : `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}">`;
         } else {
-          const petunjuk = s.jenis[j] === 'tanggal' ? 'YYYY-MM-DD atau YYYY-MM-DD JJ:MM' : s.jenis[j] === 'angka' ? 'angka' : '';
+          const petunjuk = nama === 'email' && jenis === 'pengguna'
+            ? 'kosong = otomatis <id>@mar.local'
+            : (s.jenis[j] === 'tanggal' ? 'YYYY-MM-DD atau YYYY-MM-DD JJ:MM' : s.jenis[j] === 'angka' ? 'angka' : '');
           isian = `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}" placeholder="${escapeHtml(petunjuk)}">`;
         }
         if (berumus) isian = isian.replace(/^<(select|input)/, '<$1 disabled title="Dihitung otomatis dari rumus spreadsheet"');
-        const tambahan = (berumus ? '<div style="font-size:0.75rem; color:var(--text-muted);">🧮 Dihitung otomatis dari rumus; ubah kolom masukannya.</div>' : '')
-          + (jenis === 'pengguna' && nama === 'section' && sectionDaftar.length
-            ? `<div style="font-size:0.75rem; color:var(--text-muted);">Pilihan: ${sectionDaftar.map(([sid]) => escapeHtml(sid)).join(', ')}</div>` : '');
+        const tambahan = (berumus ? '<div style="font-size:0.75rem; color:var(--text-muted);">🧮 Dihitung otomatis dari rumus; ubah kolom masukannya.</div>' : '') + catatanTambahan;
         return `<div class="form-group" style="margin-bottom:0.6rem;"><label for="${id}" style="font-weight:600;">${escapeHtml(lbl)} <span style="font-weight:400; color:var(--text-muted); font-size:0.75rem;">${escapeHtml(s.jenis[j])}</span></label>${isian}${tambahan}</div>`;
       }).join('');
+      const ma = document.getElementById('modalBarisAlert');
+      if (ma) { ma.className = 'alert alert-err hidden'; ma.textContent = ''; }
       document.getElementById('modalBaris').classList.remove('hidden');
     }
 
@@ -1092,8 +1379,9 @@
         r = await panggilAdmin(aksi, { ...badan, konfirmasi_uang: true });
       }
       if (!r.success) {
-        pesan(idPesan, r.error || 'Gagal menyimpan.');
-        if (r._status === 409) { jenis === 'pengguna' ? muatPengguna() : muatConfig(); }
+        const modalTerbuka = !document.getElementById('modalBaris').classList.contains('hidden');
+        pesan(modalTerbuka ? 'modalBarisAlert' : idPesan, r.error || 'Gagal menyimpan.');
+        if (r._status === 409 && r.konflik) { jenis === 'pengguna' ? muatPengguna() : muatConfig(); }
         return null;
       }
       return r;
@@ -1102,14 +1390,25 @@
     async function simpanBaris() {
       if (!FORM) return;
       const s = sheetUntuk(FORM.jenis);
+      const f = FORM, d = dataUntuk(f.jenis);
       const nilai = {};
+      const semua = {};
       s.kolom.forEach((h, j) => {
         const el = document.getElementById('f_' + j);
         if (!el) return;
-        if (FORM.baris === null ? el.value !== '' : el.value !== FORM.awal[h]) nilai[h] = el.value;
+        semua[String(h).trim().toLowerCase()] = el.value;
+        if (f.baris === null ? el.value !== '' : el.value !== f.awal[h]) nilai[h] = el.value;
       });
+      const ratePosisi = (d && d.rate_posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.rate_posisi) || {};
+      if (f.jenis === 'pengguna' && Object.keys(ratePosisi).length) {
+        const roleEfektif = String(semua.role || 'mechanic').trim().toLowerCase() || 'mechanic';
+        const posNorm = String(semua.position || '').trim().toLowerCase();
+        if (roleEfektif === 'mechanic' && (!posNorm || posNorm === '-' || !Object.prototype.hasOwnProperty.call(ratePosisi, posNorm))) {
+          pesan('modalBarisAlert', 'Kolom position wajib dipilih sesuai tarif di Config_BaseSettings (kalau kosong/tidak cocok, rate akan jatuh ke Rp 1/poin).');
+          return;
+        }
+      }
       if (!Object.keys(nilai).length) { tutupModalBaris(); return; }
-      const f = FORM, d = dataUntuk(f.jenis);
       const badan = { rumah: d.rumah, baris: f.baris, kunci: f.kunci, versi: f.versi, nilai, ...(f.jenis === 'config' ? { sheet: f.sheet } : {}) };
       const btn = document.getElementById('btnSimpanBaris');
       btn.disabled = true;
@@ -1151,10 +1450,47 @@
         if (!r.success) { isi.textContent = r.error || 'Gagal memuat log.'; return; }
         if (!r.log.length) { isi.textContent = 'Belum ada perubahan lewat pusat admin.'; return; }
         const ringkas = (o) => o ? Object.entries(o).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ') : '';
-        isi.innerHTML = '<table><thead><tr><th>Waktu</th><th>Sheet</th><th>Aksi</th><th>Baris</th><th>Kunci</th><th>Oleh</th><th>Uang</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>'
+        isi.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Waktu</th><th>Sheet</th><th>Aksi</th><th>Baris</th><th>Kunci</th><th>Oleh</th><th>Uang</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>'
           + r.log.map((x) => `<tr><td>${escapeHtml(new Date(x.waktu).toLocaleString('id-ID'))}</td><td>${escapeHtml(x.sheet)}</td><td>${escapeHtml(x.aksi)}</td><td>${x.baris ?? ''}</td><td>${escapeHtml(x.kunci || '')}</td><td>${escapeHtml(x.oleh)}</td><td>${x.uang ? '💰' : ''}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sebelum))}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sesudah))}</td></tr>`).join('')
-          + '</tbody></table>';
+          + '</tbody></table></div>';
       } catch (e) { isi.textContent = 'Gagal: ' + e.message; }
+    }
+
+    async function muatLogMar() {
+      const tbody = document.getElementById('logMarBody');
+      const rumah = document.getElementById('pilihRumahLogMar').value || 'semua';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Memuat log…</td></tr>';
+      pesan('logMarAlert', '');
+      try {
+        const r = await panggilAdmin('log-mar', { rumah });
+        if (!r.success) throw new Error(r.error || 'Gagal memuat log MAR.');
+        if (r.peringatan && r.peringatan.length) {
+          pesan('logMarAlert', r.peringatan.join(' '), 'warn');
+        }
+        if (!r.log.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Belum ada catatan perubahan.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = r.log.map((x) => {
+          const waktu = x.waktu
+            ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: x.zona_waktu || 'Asia/Jakarta' }).format(new Date(x.waktu))
+            : '—';
+          const detail = x.detail == null ? '' : (typeof x.detail === 'string' ? x.detail : JSON.stringify(x.detail, null, 2));
+          const objek = [x.objek, x.kunci].filter(Boolean).join(' · ');
+          return `<tr>
+            <td>${escapeHtml(waktu)}</td>
+            <td>${escapeHtml(x.nama_rumah || x.rumah)}</td>
+            <td>${escapeHtml(x.sumber)}</td>
+            <td>${escapeHtml(x.label || x.aksi)}</td>
+            <td>${escapeHtml(objek)}</td>
+            <td>${escapeHtml(x.oleh)}</td>
+            <td>${detail ? `<details><summary>Lihat rincian</summary><pre style="white-space:pre-wrap; max-width:420px; font-size:0.75rem;">${escapeHtml(detail)}</pre></details>` : '—'}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '';
+        pesan('logMarAlert', 'Gagal memuat log aktivitas MAR: ' + e.message, 'warn');
+      }
     }
 
     function escapeHtml(s) {

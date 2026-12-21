@@ -390,9 +390,29 @@ async function tokenBaru(env, p) {
 
 // ── Rute ────────────────────────────────────────────────────────────────────
 
+// Baca kunci rate_<position> dan tarifnya dari Config_BaseSettings secara dinamis (tanpa hardcode).
+function bacaRatePosisi(cermin) {
+  const bs = cermin && cermin.sheets && cermin.sheets.Config_BaseSettings;
+  if (!bs || bs.tidak_dimuat || !Array.isArray(bs.headers) || !Array.isArray(bs.rows)) return {};
+  const jKey = bs.headers.findIndex((h) => String(h).trim() === 'setting_key');
+  const jVal = bs.headers.findIndex((h) => String(h).trim() === 'setting_value');
+  const jDesc = bs.headers.findIndex((h) => String(h).trim() === 'description');
+  if (jKey < 0 || jVal < 0) return {};
+  const out = {};
+  for (const r of bs.rows) {
+    const k = String(r[jKey] ?? '').trim().toLowerCase();
+    if (!k.startsWith('rate_')) continue;
+    const pos = k.slice(5).trim();
+    const rate = Number(r[jVal]);
+    if (!pos || !Number.isFinite(rate) || rate <= 0) continue;
+    out[pos] = { rate, deskripsi: jDesc >= 0 ? String(r[jDesc] ?? '').trim() : '' };
+  }
+  return out;
+}
+
 async function daftarPengguna(env, p, izin) {
   const a = p.admin, k = p.kolom;
-  const cermin = await baca(env, p, [a.sheet_pengguna, a.sheet_token]);
+  const cermin = await baca(env, p, [a.sheet_pengguna, a.sheet_token, 'Config_BaseSettings']);
   const zona = zonaDari(cermin);
   const sp = sheetDari(cermin, a.sheet_pengguna), st = sheetDari(cermin, a.sheet_token);
   const jT = indeksKolom(st.headers, k.token, a.sheet_token), jM = indeksKolom(st.headers, k.token_mekanik, a.sheet_token);
@@ -410,6 +430,8 @@ async function daftarPengguna(env, p, izin) {
   return {
     success: true, rumah: p.kode, nama: p.nama, zona, bisa_ubah: izin.boleh, alasan_baca_saja: izin.alasan || '',
     peran: p.peran || [], section: p.section || [],
+    posisi: p.posisi || [], grade: p.grade || [],
+    rate_posisi: bacaRatePosisi(cermin),
     pengguna: ringkasSheet(p, a.sheet_pengguna, sp, zona),
     token: { sheet: a.sheet_token, versi: st.sinkron_at, per_mekanik: perMekanik },
   };
@@ -425,6 +447,8 @@ async function daftarConfig(env, p, izin) {
   const rumus = await bacaRumus(env, p, nama.filter((n) => cermin.sheets[n]));
   return {
     success: true, rumah: p.kode, nama: p.nama, zona, bisa_ubah: izin.boleh, alasan_baca_saja: izin.alasan || '',
+    peran: p.peran || [], section: p.section || [],
+    posisi: p.posisi || [], grade: p.grade || [],
     sheets: nama.filter((n) => cermin.sheets[n]).map((n) => ringkasSheet(p, n, cermin.sheets[n], zona, rumus[n] || [])),
   };
 }
@@ -488,6 +512,111 @@ async function cabutToken(env, p, body) {
   });
 }
 
+async function simpanPengguna(env, p, body) {
+  const a = p.admin, k = p.kolom;
+  return ubahCermin(env, p, [a.sheet_pengguna, a.sheet_token, 'Config_BaseSettings'], (L, cermin, rumus) => {
+    const sp = sheetDari(cermin, a.sheet_pengguna);
+    const jK = indeksKolom(sp.headers, k.pengguna_kunci, a.sheet_pengguna);
+    const jE = sp.headers.findIndex((h) => String(h).trim() === k.pengguna_email);
+    const jN = sp.headers.findIndex((h) => String(h).trim() === 'mechanic_name');
+    const jR = sp.headers.findIndex((h) => String(h).trim() === 'role');
+    const jPos = sp.headers.findIndex((h) => String(h).trim() === 'position');
+    const isTambah = (body.baris === null || body.baris === undefined || body.baris === '');
+    const nilai = { ...(body.nilai && typeof body.nilai === 'object' ? body.nilai : {}) };
+    let oldId = '';
+    let lama = null;
+    let emailDisentuh = false;
+    let emailBaru = '';
+
+    if (!isTambah) {
+      cekVersi(sp, body.versi, a.sheet_pengguna);
+      const b = cekBaris(sp, body.baris, a.sheet_pengguna);
+      lama = sp.rows[b - 2];
+      oldId = String(lama[jK] ?? '').trim();
+    }
+
+    if (jE >= 0) {
+      const hKey = sp.headers[jK];
+      const hEmail = sp.headers[jE];
+      let mechId = String(nilai[hKey] ?? '').trim() || oldId;
+      const adaKeyEmail = Object.prototype.hasOwnProperty.call(nilai, hEmail);
+      if (isTambah || adaKeyEmail) {
+        emailDisentuh = true;
+        let em = String(nilai[hEmail] ?? '').trim();
+        if (!em && mechId) {
+          em = `${mechId.toLowerCase()}@mar.local`;
+          nilai[hEmail] = em;
+        }
+        emailBaru = em;
+        if (em) {
+          const emLower = em.toLowerCase();
+          const bEdit = isTambah ? -1 : Number(body.baris);
+          const dupIdx = sp.rows.findIndex((r, i) => (i + 2) !== bEdit && String(r[jE] ?? '').trim().toLowerCase() === emLower);
+          if (dupIdx >= 0) {
+            const r = sp.rows[dupIdx];
+            const namaDup = jN >= 0 ? String(r[jN] ?? '').trim() : '';
+            throw new Galat(`Email "${em}" sudah dipakai oleh ${r[jK]}${namaDup ? ' (' + namaDup + ')' : ''}. Setiap pengguna harus punya email unik.`, 409);
+          }
+        }
+      }
+    }
+
+    // Validasi position terhadap rate_<position> di Config_BaseSettings agar poin mekanik tidak jatuh ke fallback Rp 1/poin.
+    const ratePosisi = bacaRatePosisi(cermin);
+    const rateKeys = Object.keys(ratePosisi);
+    if (rateKeys.length && jPos >= 0) {
+      const hPos = sp.headers[jPos];
+      const hRole = jR >= 0 ? sp.headers[jR] : '';
+      const adaKeyPos = Object.prototype.hasOwnProperty.call(nilai, hPos);
+      const adaKeyRole = Boolean(hRole && Object.prototype.hasOwnProperty.call(nilai, hRole));
+      const roleRaw = adaKeyRole ? nilai[hRole] : (!isTambah && jR >= 0 ? lama[jR] : '');
+      const roleEfektif = String(roleRaw ?? '').trim().toLowerCase() || 'mechanic';
+      const posRaw = adaKeyPos ? String(nilai[hPos] ?? '').trim() : (!isTambah ? String(lama[jPos] ?? '').trim() : '');
+      const posNorm = posRaw.toLowerCase();
+      if (adaKeyPos && posRaw && posRaw !== '-') nilai[hPos] = posNorm;
+
+      if (isTambah || adaKeyPos || adaKeyRole) {
+        const daftarValid = Object.entries(ratePosisi)
+          .sort((x, y) => (x[1].rate - y[1].rate) || x[0].localeCompare(y[0]))
+          .map(([pos, info]) => `${pos} (Rp ${info.rate.toLocaleString('id-ID')})`)
+          .join(', ');
+        if (roleEfektif === 'mechanic') {
+          if (!posNorm || posNorm === '-') {
+            throw new Galat(`Kolom "position" wajib diisi untuk mekanik agar rate poin tidak jatuh ke Rp 1/poin. Pilihan sah: ${daftarValid}.`, 400);
+          }
+          if (!Object.prototype.hasOwnProperty.call(ratePosisi, posNorm)) {
+            throw new Galat(`Position "${posRaw}" tidak punya rate_${posNorm} di Config_BaseSettings (akan jatuh ke Rp 1/poin!). Pilih: ${daftarValid}.`, 400);
+          }
+        } else if (posNorm && posNorm !== '-' && !Object.prototype.hasOwnProperty.call(ratePosisi, posNorm)) {
+          throw new Galat(`Position "${posRaw}" tidak punya rate_${posNorm} di Config_BaseSettings (akan jatuh ke Rp 1/poin!). Kosongkan atau pilih: ${daftarValid}.`, 400);
+        }
+      }
+    }
+
+    const h = terapkanBaris(p, L, cermin, a.sheet_pengguna, { ...body, nilai }, { kunciUnik: true, rumus: rumus[a.sheet_pengguna] });
+
+    if (!isTambah && emailDisentuh && emailBaru) {
+      const st = sheetDari(cermin, a.sheet_token);
+      const jM = indeksKolom(st.headers, k.token_mekanik, a.sheet_token);
+      const jEm = indeksKolom(st.headers, k.token_email, a.sheet_token);
+      const newId = String(h.info.kunci ?? oldId).trim();
+      const shTok = L.SpreadsheetApp.getActiveSpreadsheet().getSheetByName(a.sheet_token);
+      st.rows.forEach((r, i) => {
+        const rid = String(r[jM] ?? '').trim();
+        if (!rid || (rid !== oldId && rid !== newId)) return;
+        if (String(r[jEm] ?? '').trim() === emailBaru) return;
+        shTok.getRange(i + 2, jEm + 1).setValue(emailBaru);
+        h.log.push({
+          sheet: a.sheet_token, aksi: 'ubah', baris: i + 2, kunci: rid,
+          sebelum: { [st.headers[jEm]]: r[jEm] }, sesudah: { [st.headers[jEm]]: emailBaru },
+        });
+      });
+    }
+
+    return h;
+  });
+}
+
 async function hapusPengguna(env, p, body) {
   const a = p.admin, k = p.kolom;
   return ubahCermin(env, p, [a.sheet_pengguna, a.sheet_token], (L, cermin) => {
@@ -511,13 +640,119 @@ async function daftarLog(env, p) {
     headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
   });
   if (!r.ok) throw new Galat(`log admin tidak terbaca (HTTP ${r.status})`, 502);
-  return { success: true, rumah: p.kode, log: await r.json() };
+  const log = await r.json();
+  if (!Array.isArray(log)) throw new Galat('Bentuk log admin tidak sah.', 502);
+  return { success: true, rumah: p.kode, log };
+}
+
+function detailAudit(value) {
+  if (typeof value !== 'string') return value == null ? null : value;
+  try { return JSON.parse(value); } catch (_) { return value; }
+}
+
+const LABEL_AKSI_LOG = {
+  create_wo: 'WO dibuat',
+  start_wo: 'Pekerjaan WO dimulai',
+  finish_wo: 'Pekerjaan WO selesai',
+  mechanic_submit_work: 'WO diajukan mekanik',
+  supervisor_approve: 'WO disetujui Supervisor',
+  supervisor_reject: 'WO ditolak Supervisor',
+  superintendent_approve: 'WO disetujui Superintendent',
+  superintendent_reject: 'WO ditolak Superintendent',
+  others_job_submit: 'Pekerjaan lain diajukan',
+  others_job_approve: 'Pekerjaan lain disetujui',
+  others_job_reject: 'Pekerjaan lain ditolak',
+  approve_transfer: 'Permintaan transfer disetujui',
+  reject_transfer: 'Permintaan transfer ditolak',
+  kembalikan_ke_mekanik: 'WO dikembalikan ke mekanik',
+  wo_cancelled: 'WO dibatalkan',
+  approve_l2_massal: 'WO disetujui massal',
+  approve_l2_september: 'WO disetujui massal',
+};
+
+function labelAksiLog(value) {
+  const aksi = String(value || '');
+  return LABEL_AKSI_LOG[aksi.toLowerCase()] || aksi;
+}
+
+async function daftarAuditAplikasi(env, p) {
+  const rows = await rpc(env, 'cermin_log_aktivitas', { p_skema: p.skema });
+  if (!Array.isArray(rows)) throw new Galat(`Bentuk AuditLogs rumah ${p.kode} tidak sah.`, 502);
+  return rows.map((row) => {
+    if (!row || !row.data || typeof row.data !== 'object') {
+      throw new Galat(`Baris AuditLogs rumah ${p.kode} tidak memiliki data yang sah.`, 502);
+    }
+    const data = row.data;
+    return {
+      rumah: p.kode,
+      nama_rumah: p.nama,
+      zona_waktu: p.zona_waktu || 'Asia/Jakarta',
+      waktu: data.timestamp || '',
+      sumber: 'Aplikasi MAR',
+      aksi: data.action || '',
+      label: labelAksiLog(data.action),
+      objek: data.entity_type || '',
+      kunci: data.entity_id || '',
+      oleh: data.user_email || '',
+      detail: detailAudit(data.details),
+    };
+  });
+}
+
+export async function daftarLogAktivitasMar(env, kodeRumah = 'semua') {
+  const tersedia = daftarRumah(env).filter((r) => !String(r.kode || '').toLowerCase().startsWith('latihan_'));
+  const kode = String(kodeRumah || 'semua').trim().toLowerCase();
+  const kodeTerpilih = kode === 'semua'
+    ? tersedia.map((r) => String(r.kode).toLowerCase())
+    : tersedia.filter((r) => String(r.kode).toLowerCase() === kode).map((r) => String(r.kode).toLowerCase());
+  if (!kodeTerpilih.length) throw new Galat(`Rumah "${kode}" tidak tersedia untuk log MAR.`, 404);
+
+  const peringatan = [];
+  const logPerRumah = await Promise.all(kodeTerpilih.map(async (kodeAktif) => {
+    const p = profil(env, kodeAktif);
+    const [hasilAplikasi, hasilAdmin] = await Promise.allSettled([
+      daftarAuditAplikasi(env, p),
+      daftarLog(env, p),
+    ]);
+    const auditAplikasi = hasilAplikasi.status === 'fulfilled' ? hasilAplikasi.value : [];
+    const auditAdmin = hasilAdmin.status === 'fulfilled' ? hasilAdmin.value.log : [];
+    for (const [sumber, hasil] of [['Aplikasi MAR', hasilAplikasi], ['Pusat Admin', hasilAdmin]]) {
+      if (hasil.status === 'rejected') {
+        const alasan = hasil.reason;
+        const pesan = alasan && typeof alasan.message === 'string' ? alasan.message : 'Sumber log tidak dapat dibaca.';
+        peringatan.push(`${sumber} · ${p.nama}: ${pesan.slice(0, 240)}`);
+      }
+    }
+    return [
+      ...auditAplikasi,
+      ...auditAdmin.map((entry) => ({
+        rumah: p.kode,
+        nama_rumah: p.nama,
+        zona_waktu: p.zona_waktu || 'Asia/Jakarta',
+        waktu: entry.waktu || '',
+        sumber: 'Pusat Admin',
+        aksi: entry.aksi || '',
+        label: labelAksiLog(entry.aksi),
+        objek: entry.sheet || '',
+        kunci: entry.kunci || '',
+        oleh: entry.oleh || '',
+        detail: { sebelum: entry.sebelum || null, sesudah: entry.sesudah || null, uang: !!entry.uang },
+      })),
+    ];
+  }));
+  const log = logPerRumah.flat();
+  log.sort((a, b) => {
+    const waktuA = Date.parse(a.waktu);
+    const waktuB = Date.parse(b.waktu);
+    return (Number.isFinite(waktuB) ? waktuB : 0) - (Number.isFinite(waktuA) ? waktuA : 0);
+  });
+  return { success: true, rumah: kode, log: log.slice(0, 100), peringatan };
 }
 
 /**
  * POST /saklar/api/admin/<aksi>, badan JSON berisi { rumah, … }. Aksi:
  *   pengguna, pengguna/simpan, pengguna/hapus, token/terbit, token/cabut,
- *   config, config/simpan, config/hapus, log
+ *   config, config/simpan, config/hapus, log, log-mar
  */
 export async function tanganiAdminCermin(request, env, url, json, bacaPetaSaklar) {
   if (request.method !== 'POST') return json({ success: false, error: 'Metode tidak didukung' }, 405);
@@ -526,6 +761,7 @@ export async function tanganiAdminCermin(request, env, url, json, bacaPetaSaklar
   try { body = await request.json(); } catch (_) { return json({ success: false, error: 'Format JSON salah' }, 400); }
   const aksi = url.pathname.replace(/^\/saklar\/api\/admin\//, '').replace(/\/+$/, '');
   try {
+    if (aksi === 'log-mar') return json(await daftarLogAktivitasMar(env, body.rumah));
     const p = profil(env, body.rumah);
     if (aksi === 'log') return json(await daftarLog(env, p));
     const izin = await izinTulis(env, p, bacaPetaSaklar);
@@ -533,7 +769,7 @@ export async function tanganiAdminCermin(request, env, url, json, bacaPetaSaklar
     if (aksi === 'config') return json(await daftarConfig(env, p, izin));
     if (!izin.boleh) throw new Galat(izin.alasan, 403);
     let h;
-    if (aksi === 'pengguna/simpan') h = await ubahCermin(env, p, [p.admin.sheet_pengguna], (L, c, r) => terapkanBaris(p, L, c, p.admin.sheet_pengguna, body, { kunciUnik: true, rumus: r[p.admin.sheet_pengguna] }));
+    if (aksi === 'pengguna/simpan') h = await simpanPengguna(env, p, body);
     else if (aksi === 'pengguna/hapus') h = await hapusPengguna(env, p, body);
     else if (aksi === 'token/terbit') h = await terbitkanToken(env, p, body);
     else if (aksi === 'token/cabut') h = await cabutToken(env, p, body);

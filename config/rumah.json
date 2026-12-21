@@ -1,11 +1,23 @@
 {
   "sum": {
     "nama": "SUM V2",
+    "label_site": "SUM V2",
     "zona_waktu": "Asia/Makassar",
+    "payroll": {
+      "cutoff": 1,
+      "catatan": "Periode gaji 1 sampai akhir bulan kalender. GAS SUM tidak punya _PeriodePayroll.gs; PayrollService.js menghitung startDate = tanggal 1, endDate = tanggal 0 bulan berikutnya."
+    },
     "skema": "sum",
     "rpc": "sum",
     "awalan_token": "sum-",
     "section": [],
+    "posisi": ["-"],
+    "grade": [
+      "1A", "1B", "1C",
+      "2A", "2B", "2C",
+      "3A", "3B", "3C",
+      "4A", "4B", "4C"
+    ],
     "peran": [
       ["mechanic", "Mekanik"],
       ["supervisor", "Supervisor (L1)"],
@@ -27,21 +39,62 @@
     },
     "gas": {
       "script": "1k_A_KERx8GJAamYu8SJ4ef1ddla1B3VYAao8w6XEuGs-P7XvA6uRnGll",
-      "versi": 199,
+      "versi": 201,
       "peralihan": "maintenance",
       "jalan_kembali_siap": true,
       "pemicu": [{ "fungsi": "cleanupProcessedOps", "jam": 3 }, { "fungsi": "penjagaOtomatis", "jam": 6 }, { "fungsi": "penjagaOtomatis", "jam": 18 }],
       "aksi_worker": ["ping", "pull_my_wos", "pull_create_refs", "pull_pending", "pull_active", "pull_approved", "pull_rejected", "pull_cancelable", "pull_monitoring", "pull_monitoring_daftar", "pull_wo_detail", "debug_raw_wos", "get_vapid_key"],
       "aksi_tulis_worker": ["submit_work", "create_wo", "approve_l1", "approve_l2", "save_override", "reject", "cancel_wo", "request_transfer", "approve_transfer", "reject_transfer", "report_expired", "reopen_expired", "save_push_sub"],
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
-      "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
-      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } }
+      "sheet_per_aksi": {
+        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "MechanicPoints", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
+        "api:pull_rejected": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals"],
+        "api:pull_monitoring": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "MechanicPoints", "ScoringSnapshots", "Config_BaseSettings"],
+        "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
+        "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
+        "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
+        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings"],
+        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals", "ProcessedOps"],
+        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs", "ProcessedOps"],
+        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals", "ProcessedOps"],
+        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs", "ProcessedOps"]
+      },
+      "sheet_tidak_dimuat": ["AuditLogs"],
+      "sheet_jarang_tulis": { "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
+      "sheet_jarang_wo": {
+        "aksi": ["run:handleSupervisorApprove", "run:handleSuperintendentApprove", "api:approve_l1", "api:approve_l2"],
+        "sheet": {
+          "WorkOrders_Archive": "id",
+          "Approvals": "wo_id",
+          "ScoringSnapshots": "wo_id",
+          "MechanicPoints": "wo_id",
+          "WorkOrderTeam": "wo_id"
+        }
+      },
+      "rpc_baca_per_aksi": {
+        "api:pull_my_wos": { "rpc": "sum_baca_my_wos_sql", "token": true },
+        "api:pull_pending": "sum_baca_pending_sql",
+        "api:pull_approved": "sum_baca_dashboard_sql",
+        "api:pull_rejected": "sum_baca_dashboard_sql",
+        "api:pull_monitoring": "sum_baca_dashboard_sql",
+        "web:approvals": "sum_baca_pending_sql",
+        "web:": "sum_baca_dashboard_sql",
+        "web:dashboard": "sum_baca_dashboard_sql",
+        "web:mechanic": "sum_baca_dashboard_sql"
+      }
     }
   },
   "kmbtra": {
     "nama": "KMB TRA / V2",
+    "label_site": "KMB TRA",
     "zona_waktu": "Asia/Jakarta",
     "worker": "kmb",
+    "payroll": {
+      "cutoff": 16,
+      "catatan": "Periode gaji tanggal 16 sampai 15 bulan berikutnya. GAS: _PeriodePayroll.gs, PAYROLL_CUTOFF_TANGGAL = 16."
+    },
     "skema": "kmb",
     "rpc": "kmbtra",
     "awalan_token": "kmb-",
@@ -49,6 +102,29 @@
       ["field", "Field"],
       ["workshop", "Workshop"],
       ["tyreman", "Tyreman"]
+    ],
+    "posisi": [
+      "tyreman_helper",
+      "junior",
+      "tyreman",
+      "senior",
+      "advisor",
+      "tyreman_senior",
+      "-"
+    ],
+    "grade": [
+      "Helper Mekanik",
+      "Mekanik Jr",
+      "Mekanik Middle",
+      "Mekanik Sr",
+      "Mekanik Electric Jr",
+      "Helper Welder",
+      "Welder",
+      "Tyreman Jr",
+      "Tyreman Sr",
+      "Planner",
+      "SPV",
+      "Supten"
     ],
     "peran": [
       ["mechanic", "Mekanik"],
@@ -65,31 +141,99 @@
         "Config_Units": ["unit_factor"],
         "Config_Components": ["base_points", "target_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {
       "script": "17sBKK-x3qXzL7tRlejsXE1kQXGwF-CQtCoCdhA4ZWE4_E2NSq0ZUwtqo",
-      "versi": 299,
+      "versi": 301,
       "peralihan": "maintenance",
       "jalan_kembali_siap": true,
       "pemicu": [{ "fungsi": "cleanupProcessedOps", "jam": 2 }, { "fungsi": "cleanupKirimanWeb", "jam": 2 }, { "fungsi": "penjagaOtomatis", "jam": 6 }, { "fungsi": "penjagaOtomatis", "jam": 18 }],
       "aksi_worker": ["ping", "pull_my_wos", "pull_create_refs", "pull_pending", "pull_active", "pull_approved", "pull_rejected", "pull_transfers", "pull_monitoring", "pull_monitoring_daftar", "pull_tyre_form", "pull_wo_detail", "debug_raw_wos", "get_vapid_key"],
       "aksi_tulis_worker": ["submit_work", "create_wo", "approve_l1", "approve_l2", "save_override", "reject", "kembalikan_ke_mekanik", "cancel_wo", "request_transfer", "approve_transfer", "reject_transfer", "report_expired", "reopen_expired", "save_push_sub"],
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
+      "sheet_per_aksi": {
+        "api:pull_create_refs": ["Config_Units", "Config_Components", "Config_Jobs_Field", "Config_Jobs_Workshop", "Config_BaseSettings"],
+        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "api:pull_active": ["WorkOrders", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
+        "api:pull_rejected": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals"],
+        "api:pull_transfers": ["WorkOrders", "WorkOrderTeam", "Config_Units"],
+        "api:pull_monitoring": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "MechanicPoints", "ScoringSnapshots", "Config_BaseSettings"],
+        "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
+        "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
+        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "web:reports": ["WorkOrders", "WorkOrders_Archive"],
+        "web:create": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "Config_BaseSettings"],
+        "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
+        "web:teknis": ["WorkOrders", "WorkOrders_Archive"],
+        "web:hm": ["WorkOrders", "WorkOrders_Archive", "Config_Units"],
+        "web:km": ["WorkOrders", "WorkOrders_Archive", "Config_Units"],
+        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "Config_Jobs_Field", "Config_Jobs_Workshop", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"],
+        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "Config_Jobs_Field", "Config_Jobs_Workshop", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"]
+      },
       "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
-      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } }
+      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
+      "sheet_jarang_wo": {
+        "aksi": ["run:handleSupervisorApprove", "run:handleSuperintendentApprove", "api:approve_l1", "api:approve_l2"],
+        "sheet": {
+          "WorkOrders_Archive": "id",
+          "Approvals": "wo_id",
+          "ScoringSnapshots": "wo_id",
+          "MechanicPoints": "wo_id",
+          "WorkOrderTeam": "wo_id"
+        }
+      },
+      "rpc_baca_per_aksi": {
+        "api:pull_my_wos": { "rpc": "kmb_baca_my_wos_sql", "token": true },
+        "api:pull_pending": "kmb_baca_pending_sql",
+        "api:pull_approved": "kmb_baca_dashboard_sql",
+        "api:pull_rejected": "kmb_baca_dashboard_sql",
+        "api:pull_monitoring": "kmb_baca_dashboard_sql",
+        "web:approvals": "kmb_baca_pending_sql",
+        "web:": "kmb_baca_dashboard_sql",
+        "web:dashboard": "kmb_baca_dashboard_sql",
+        "web:mechanic": "kmb_baca_dashboard_sql"
+      }
     }
   },
   "kmbprojek": {
     "nama": "KMB Projek",
+    "label_site": "KMB Projek",
     "zona_waktu": "Asia/Jakarta",
     "skema": "kmb_projek",
+    "payroll": {
+      "cutoff": 26,
+      "catatan": "Periode gaji tanggal 26 sampai 25 bulan berikutnya. GAS: _PeriodePayroll.gs, PAYROLL_CUTOFF_TANGGAL = 26."
+    },
     "rpc": "kmb",
     "awalan_token": "kmbp-",
     "section": [
       ["maintenance", "Maintenance"],
       ["vessel", "Vessel"]
+    ],
+    "posisi": [
+      "tyreman_helper",
+      "junior",
+      "tyreman",
+      "senior",
+      "advisor",
+      "tyreman_senior",
+      "-"
+    ],
+    "grade": [
+      "Helper Mekanik",
+      "Mekanik Jr",
+      "Mekanik Mid",
+      "Mekanik Sr",
+      "Welder Jr",
+      "Vessel Jr",
+      "SPV",
+      "Supten"
     ],
     "peran": [
       ["mechanic", "Mekanik"],
@@ -107,7 +251,7 @@
         "Config_Components": ["base_point", "plan_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
         "Config_Jobs_Workshop": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {
@@ -125,13 +269,37 @@
   },
   "kmbbupr": {
     "nama": "KMB Projek BUPR",
+    "label_site": "BUPR",
     "zona_waktu": "Asia/Jakarta",
     "skema": "kmbbupr",
+    "payroll": {
+      "cutoff": 16,
+      "catatan": "Periode gaji tanggal 16 sampai 15 bulan berikutnya (Raka, 13 Des 2026). BELUM TERVERIFIKASI: GAS BUPR (script 1EMxIxcP…) tidak bisa di-clasp ('The caller does not have permission'), dan bundel Worker memakai kode GAS KMB Projek yang cut-offnya 26. Lihat docs/BUG-DICATAT.md #50."
+    },
     "rpc": "kmbbupr",
-    "awalan_token": "kmbb-",
+    "awalan_token": "bupr-",
     "section": [
       ["maintenance", "Maintenance"],
       ["vessel", "Vessel"]
+    ],
+    "posisi": [
+      "tyreman_helper",
+      "junior",
+      "tyreman",
+      "senior",
+      "advisor",
+      "tyreman_senior",
+      "-"
+    ],
+    "grade": [
+      "Helper Mekanik",
+      "Mekanik Jr",
+      "Mekanik Mid",
+      "Mekanik Sr",
+      "Welder Jr",
+      "Vessel Jr",
+      "SPV",
+      "Supten"
     ],
     "peran": [
       ["mechanic", "Mekanik"],
@@ -149,7 +317,7 @@
         "Config_Components": ["base_point", "plan_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
         "Config_Jobs_Workshop": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {
