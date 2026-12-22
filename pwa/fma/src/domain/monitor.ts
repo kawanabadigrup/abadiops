@@ -81,8 +81,8 @@ export interface BerandaSummary {
   priorityIssues: OutboxIssue[];
 }
 
-function getLast7DaysIssues(activeIssues: OutboxIssue[], nowMs: number): OutboxIssue[] {
-  const windowStart = nowMs - 7 * 24 * 3600 * 1000;
+function getRecentWindowIssues(activeIssues: OutboxIssue[], nowMs: number, windowDays: number): OutboxIssue[] {
+  const windowStart = nowMs - windowDays * 24 * 3600 * 1000;
   return activeIssues.filter((issue) => {
     const ms = Date.parse(issue.filledAt);
     return !Number.isNaN(ms) && ms >= windowStart;
@@ -92,7 +92,8 @@ function getLast7DaysIssues(activeIssues: OutboxIssue[], nowMs: number): OutboxI
 function computeWarehouseStats(
   warehouses: FuelWarehouse[],
   todayActive: OutboxIssue[],
-  last7dActive: OutboxIssue[]
+  windowActive: OutboxIssue[],
+  windowDays: number
 ): WarehouseMonitorStat[] {
   return warehouses.map((wh) => {
     const pct = wh.capacity > 0 ? wh.stock / wh.capacity : 0;
@@ -100,10 +101,10 @@ function computeWarehouseStats(
     const keluarHariIni = todayActive
       .filter((i) => i.warehouseId === wh.id)
       .reduce((sum, i) => sum + i.liter, 0);
-    const total7d = last7dActive
+    const totalWindow = windowActive
       .filter((i) => i.warehouseId === wh.id)
       .reduce((sum, i) => sum + i.liter, 0);
-    const avgDailyOut = Number((total7d / 7).toFixed(1));
+    const avgDailyOut = Number((totalWindow / windowDays).toFixed(1));
     const estDaysLeft = avgDailyOut > 0 ? Number((wh.stock / avgDailyOut).toFixed(1)) : null;
 
     return {
@@ -121,29 +122,31 @@ export function hitungRingkasanMonitor(
   units: HeavyUnit[],
   warehouses: FuelWarehouse[],
   issues: OutboxIssue[],
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  windowDays = 7
 ): MonitorSummary {
+  const safeDays = Math.max(1, windowDays);
   const activeIssues = issues.filter(isActiveFuelIssue);
   const todayActive = activeIssues.filter((i) => isSameLocalDay(i.filledAt, nowMs));
-  const last7dActive = getLast7DaysIssues(activeIssues, nowMs);
+  const lastWindowActive = getRecentWindowIssues(activeIssues, nowMs, safeDays);
 
   const keluarHariIni = todayActive.reduce((sum, i) => sum + i.liter, 0);
   const transaksiHariIni = todayActive.length;
-  const totalLiter7d = last7dActive.reduce((sum, i) => sum + i.liter, 0);
-  const rataRataHarian7Hari = Math.round(totalLiter7d / 7);
+  const totalLiterWindow = lastWindowActive.reduce((sum, i) => sum + i.liter, 0);
+  const rataRataHarian7Hari = Math.round(totalLiterWindow / safeDays);
 
-  const warehouseStats = computeWarehouseStats(warehouses, todayActive, last7dActive);
+  const warehouseStats = computeWarehouseStats(warehouses, todayActive, lastWindowActive, safeDays);
 
   const unitStats: UnitMonitorStat[] = units.map((unit) => {
-    const unitIssues7d = last7dActive
+    const unitIssuesWindow = lastWindowActive
       .filter((i) => i.unitId === unit.id)
       .sort((a, b) => Date.parse(b.filledAt) - Date.parse(a.filledAt));
 
-    const fills7Days = unitIssues7d.length;
+    const fills7Days = unitIssuesWindow.length;
     const hasEnoughData = fills7Days >= MIN_FILLS_7D_FOR_ESTIMATE;
-    const totalLiter7Days = unitIssues7d.reduce((sum, i) => sum + i.liter, 0);
+    const totalLiter7Days = unitIssuesWindow.reduce((sum, i) => sum + i.liter, 0);
 
-    const validLphs = unitIssues7d
+    const validLphs = unitIssuesWindow
       .map((i) => i.lPerJam)
       .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
     const avgLph =
@@ -152,7 +155,7 @@ export function hitungRingkasanMonitor(
         : null;
     const isLphAbnormal = avgLph !== null && (avgLph < unit.minLph || avgLph > unit.maxLph);
 
-    const lastFilledAt = unitIssues7d[0]?.filledAt ?? unit.lastFilledAt;
+    const lastFilledAt = unitIssuesWindow[0]?.filledAt ?? unit.lastFilledAt;
     const lastFilledMs = Date.parse(lastFilledAt);
 
     let estimatedTankLiter: number | null = null;
@@ -160,7 +163,7 @@ export function hitungRingkasanMonitor(
     let isLowTank = false;
 
     if (hasEnoughData) {
-      const avgDailyLiter = totalLiter7Days / 7;
+      const avgDailyLiter = totalLiter7Days / safeDays;
       const hoursSinceLastFill = Number.isNaN(lastFilledMs)
         ? 0
         : Math.max(0, (nowMs - lastFilledMs) / 3600000);
@@ -261,7 +264,7 @@ export function hitungRingkasanBeranda(
 ): BerandaSummary {
   const activeIssues = issues.filter(isActiveFuelIssue);
   const todayActive = activeIssues.filter((i) => isSameLocalDay(i.filledAt, nowMs));
-  const last7dActive = getLast7DaysIssues(activeIssues, nowMs);
+  const last7dActive = getRecentWindowIssues(activeIssues, nowMs, 7);
 
   const menungguItems = issues.filter((i) => i.status === 'menunggu');
   const menungguBersih = menungguItems.filter(canBulkApprove).length;
@@ -281,7 +284,7 @@ export function hitungRingkasanBeranda(
     keluarHariIni: todayActive.reduce((sum, i) => sum + i.liter, 0),
     transaksiHariIni: todayActive.length,
     masukAccurateHariIni: todayActive.filter((i) => i.status === 'masuk_accurate').length,
-    warehouseStats: computeWarehouseStats(warehouses, todayActive, last7dActive),
+    warehouseStats: computeWarehouseStats(warehouses, todayActive, last7dActive, 7),
     priorityIssues,
   };
 }

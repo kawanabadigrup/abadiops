@@ -28,7 +28,27 @@ export async function syncStockSnapshots({ supa, accurate, settings }) {
     updated += Number(n || 0);
   }
 
-  return { warehousesFound: warehouses.length, updated };
+  let warehousesFound = warehouses.length;
+  if (warehousesFound === 0) {
+    const localWhs = (await supa.select('warehouses', 'is_active=eq.true&select=accurate_warehouse')) || [];
+    for (const row of localWhs) {
+      const whName = String(row?.accurate_warehouse || '').trim();
+      if (!whName) continue;
+      warehousesFound += 1;
+      const whRes = await accurate.callApi('/item/get-stock.do', {
+        method: 'GET',
+        query: { no: itemNo, warehouseName: whName },
+      });
+      const stock = Number(whRes?.d?.availableStock ?? 0);
+      const n = await supa.rpc('worker_set_accurate_stock', {
+        p_warehouse_name: whName,
+        p_stock: stock,
+      });
+      updated += Number(n || 0);
+    }
+  }
+
+  return { warehousesFound, updated };
 }
 
 export async function syncAccurateRefs({ supa, accurate }) {

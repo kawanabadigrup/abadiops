@@ -84,7 +84,43 @@ select {
   gap: 8px;
   padding: 0 16px;
   user-select: none;
-  transition: transform 0.08s ease, opacity 0.12s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, opacity 0.12s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #E0A600;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(242, 180, 0, 0.35);
+}
+
+.btn-dark:hover:not(:disabled) {
+  background: #141D22;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(30, 42, 48, 0.25);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: #F4F7F3;
+  border-color: #9FB09E;
+  transform: translateY(-1px);
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #047857;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.28);
+}
+
+.btn-warning:hover:not(:disabled) {
+  background: #C2410C;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(234, 88, 12, 0.28);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #B91C1C;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.28);
 }
 
 @keyframes fmaSlideIn {
@@ -397,17 +433,24 @@ select {
   font-weight: 700;
   cursor: pointer;
   text-align: left;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
 
 .desktop-nav-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   color: #FFFFFF;
+  transform: translateX(2px);
 }
 
 .desktop-nav-item.active {
   background: var(--fma-yellow);
   color: var(--fma-steel);
+}
+
+.desktop-nav-item.active:hover {
+  background: var(--fma-yellow);
+  color: var(--fma-steel);
+  transform: none;
 }
 
 .desktop-main {
@@ -446,6 +489,63 @@ select {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
+}
+
+.desktop-kpi-grid .card {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.desktop-kpi-grid .card:hover {
+  transform: translateY(-2px);
+  border-color: #B8C4B6;
+  box-shadow: 0 8px 20px rgba(30, 42, 48, 0.08);
+}
+
+.desktop-hover-row {
+  padding: 6px 8px;
+  border-radius: 10px;
+  transition: background-color 0.14s ease;
+}
+
+.desktop-hover-row:hover {
+  background: #F4F7F3;
+}
+
+@keyframes fmaTooltipIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.desktop-chart-tooltip {
+  position: absolute;
+  top: 8px;
+  background: rgba(30, 42, 48, 0.96);
+  color: #FFFFFF;
+  border-radius: 12px;
+  padding: 10px 13px;
+  min-width: 178px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+  z-index: 10;
+  animation: fmaTooltipIn 120ms ease-out;
+}
+
+@keyframes fmaShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.fma-skeleton {
+  background: linear-gradient(90deg, #E5E9E3 25%, #F3F5F1 50%, #E5E9E3 75%);
+  background-size: 200% 100%;
+  animation: fmaShimmer 1.35s infinite linear;
+  border-radius: 10px;
 }
 
 .desktop-two-col {
@@ -491,8 +591,12 @@ select {
   border-bottom: none;
 }
 
+.desktop-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
 .desktop-table tbody tr:hover {
-  background: #FAFCF9;
+  background: #F2F6F0;
 }
 
 .desktop-input {

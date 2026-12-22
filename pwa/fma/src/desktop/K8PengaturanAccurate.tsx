@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, PlugZap, RefreshCw, Save } from 'lucide-react';
 import {
+  apiAccurateImportReadOnly,
   apiAccuratePreviewIa,
   apiAccuratePreviewRi,
   apiAccurateRefs,
@@ -8,7 +9,6 @@ import {
   apiAdminGetSettings,
   apiAdminSyncLogs,
   apiAdminUpdateSettings,
-  apiTriggerSync,
   type ApiSettings,
   type ApiSyncLog,
 } from '../api/fmaApi';
@@ -17,9 +17,10 @@ interface K8PengaturanAccurateProps {
   apiLive: boolean;
   hasAccurate: boolean;
   onNotify: (message: string) => void;
+  onDataImported?: () => Promise<unknown> | void;
 }
 
-export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify }: K8PengaturanAccurateProps) {
+export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify, onDataImported }: K8PengaturanAccurateProps) {
   const [settings, setSettings] = useState<ApiSettings>({
     site_code: 'BUPR',
     item_no: 'SOLAR',
@@ -208,8 +209,18 @@ export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify }: K8Penga
           <button type="button" className="btn btn-sm btn-outline" disabled={busy || !apiLive} onClick={() => runAction('Pratinjau Receive Item (RI)', () => apiAccuratePreviewRi())}>
             <Eye size={15} /> Pratinjau RI
           </button>
-          <button type="button" className="btn btn-sm btn-dark" disabled={busy || !apiLive} onClick={() => runAction('Sinkron Manual (Semua)', () => apiTriggerSync('all'))}>
-            <RefreshCw size={15} /> Jalankan Sinkron Manual
+          <button
+            type="button"
+            className="btn btn-sm btn-dark"
+            disabled={busy || !apiLive}
+            onClick={async () => {
+              await runAction('Tarik Data Accurate (Read-Only)', () => apiAccurateImportReadOnly());
+              if (onDataImported) await onDataImported();
+              const latestLogs = await apiAdminSyncLogs().catch(() => []);
+              setLogs(latestLogs);
+            }}
+          >
+            <RefreshCw size={15} /> Tarik Data Accurate (Read-Only)
           </button>
         </div>
 

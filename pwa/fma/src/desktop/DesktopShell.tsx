@@ -15,6 +15,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { AppLogo } from '../components/AppLogo';
 import { isSupervisorFuelRole } from '../domain/approval';
 import type { UiModePreference } from '../hooks/useDeviceMode';
 import { L2IsiBbm } from '../screens/L2IsiBbm';
@@ -55,6 +56,7 @@ type DesktopPage =
 
 interface DesktopShellProps {
   user: UserProfile;
+  isLoading?: boolean;
   apiLive: boolean;
   hasAccurate: boolean;
   isOnline: boolean;
@@ -89,6 +91,7 @@ interface DesktopShellProps {
   onRefillFromDetail: (issue: OutboxIssue) => void;
   onUnitsChanged: (next: HeavyUnit[]) => void;
   onWarehousesChanged: (next: FuelWarehouse[]) => void;
+  onRefreshLive?: () => Promise<unknown> | void;
   onNotify: (message: string) => void;
   onSetModePreference: (pref: UiModePreference) => void;
 }
@@ -152,25 +155,13 @@ export function DesktopShell(props: DesktopShellProps) {
       <aside className="desktop-sidebar">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* Brand */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 4px' }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 10,
-                background: 'var(--fma-yellow)',
-                color: 'var(--fma-steel)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Fuel size={22} />
-            </div>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: '0.02em' }}>FMA BUPR</div>
-              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600 }}>Mode Kantor / Desktop</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '2px 4px' }}>
+            <AppLogo size={40} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: '0.01em', lineHeight: 1.2 }}>
+                Logistic &amp; Management App
+              </div>
+              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600, marginTop: 2 }}>Site BUPR · Desktop</div>
             </div>
           </div>
 
@@ -260,7 +251,26 @@ export function DesktopShell(props: DesktopShellProps) {
 
       {/* Konten Utama */}
       <main className="desktop-main">
-        {page === 'k1' && isSupervisorFuel && (
+        {props.isLoading && warehouses.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div className="fma-skeleton" style={{ height: 34, width: 260 }} />
+            <div className="desktop-kpi-grid">
+              {[1, 2, 3, 4].map((k) => (
+                <div key={k} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="fma-skeleton" style={{ height: 14, width: '50%' }} />
+                  <div className="fma-skeleton" style={{ height: 36, width: '70%' }} />
+                  <div className="fma-skeleton" style={{ height: 12, width: '40%' }} />
+                </div>
+              ))}
+            </div>
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[1, 2, 3, 4].map((r) => (
+                <div key={r} className="fma-skeleton" style={{ height: 42, width: '100%' }} />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {!(props.isLoading && warehouses.length === 0) && page === 'k1' && isSupervisorFuel && (
           <K1Dasbor
             apiLive={apiLive}
             warehouses={warehouses}
@@ -270,10 +280,10 @@ export function DesktopShell(props: DesktopShellProps) {
             onGoTransaksi={() => setPage('k3')}
           />
         )}
-        {page === 'k2' && isSupervisorFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k2' && isSupervisorFuel && (
           <K2LaporanUnit units={units} warehouses={warehouses} issues={issues} />
         )}
-        {page === 'k3' && isSupervisorFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k3' && isSupervisorFuel && (
           <K3Transaksi
             issues={issues}
             onOpenDetail={(id) => setDetailIssueId(id)}
@@ -283,7 +293,7 @@ export function DesktopShell(props: DesktopShellProps) {
             onRetryAccurate={props.onRetryAccurate}
           />
         )}
-        {page === 'k4' && isSupervisorFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k4' && isSupervisorFuel && (
           <K4StokRi
             apiLive={apiLive}
             isAdmin={isAdmin}
@@ -292,33 +302,34 @@ export function DesktopShell(props: DesktopShellProps) {
             onNotify={props.onNotify}
           />
         )}
-        {page === 'k5' && isAdmin && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k5' && isAdmin && (
           <K5MasterUnit
             apiLive={apiLive}
             onUnitsChanged={props.onUnitsChanged}
             onNotify={props.onNotify}
           />
         )}
-        {page === 'k6' && isAdmin && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k6' && isAdmin && (
           <K6Gudang
             apiLive={apiLive}
             onWarehousesChanged={props.onWarehousesChanged}
             onNotify={props.onNotify}
           />
         )}
-        {page === 'k7' && isAdmin && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k7' && isAdmin && (
           <K7Pengguna apiLive={apiLive} onNotify={props.onNotify} />
         )}
-        {page === 'k8' && isAdmin && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'k8' && isAdmin && (
           <K8PengaturanAccurate
             apiLive={apiLive}
             hasAccurate={hasAccurate}
             onNotify={props.onNotify}
+            onDataImported={props.onRefreshLive}
           />
         )}
 
         {/* Peran lapangan di desktop: bungkus rapi di container terpusat */}
-        {page === 'isi' && canFillFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'isi' && canFillFuel && (
           <div style={{ maxWidth: 560, width: '100%', margin: '0 auto' }}>
             {confirming && draft ? (
               <L3Konfirmasi
@@ -355,7 +366,7 @@ export function DesktopShell(props: DesktopShellProps) {
             )}
           </div>
         )}
-        {page === 'riwayat' && !isSupervisorFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'riwayat' && !isSupervisorFuel && (
           <div style={{ maxWidth: 780, width: '100%', margin: '0 auto' }}>
             <L5Riwayat
               issues={issues}
@@ -365,7 +376,7 @@ export function DesktopShell(props: DesktopShellProps) {
             />
           </div>
         )}
-        {page === 'monitor' && !isSupervisorFuel && (
+        {!(props.isLoading && warehouses.length === 0) && page === 'monitor' && !isSupervisorFuel && (
           <div style={{ maxWidth: 880, width: '100%', margin: '0 auto' }}>
             <L7Monitor
               units={units}

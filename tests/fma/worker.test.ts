@@ -215,6 +215,30 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
 
     const stockRes = await syncStockSnapshots({ supa: mockSupa, accurate, settings: { item_no: 'SOLAR' } });
     expect(stockRes).toEqual({ warehousesFound: 2, updated: 2 });
+
+    // Fallback per-gudang saat /item/get-stock.do hanya mengembalikan { availableStock }
+    const fallbackSupa = {
+      async select(table: string) {
+        if (table === 'warehouses') return [{ accurate_warehouse: 'BUPR' }];
+        return [];
+      },
+      async rpc(fn: string, params: Record<string, unknown>) {
+        calls.push({ fn, params });
+        if (fn === 'worker_set_accurate_stock') return 1;
+        return {};
+      },
+    };
+    const fallbackAccurate = createAccurateClient(TEST_ENV, {
+      initialHost: 'https://zeus.accurate.id',
+      minGapMs: 0,
+      fetchFn: async () => Response.json({ s: true, d: { availableStock: 54162 } }),
+    });
+    const fbStockRes = await syncStockSnapshots({
+      supa: fallbackSupa,
+      accurate: fallbackAccurate,
+      settings: { item_no: '100001' },
+    });
+    expect(fbStockRes).toEqual({ warehousesFound: 1, updated: 1 });
   });
 
   it('melindungi endpoint /api/* berdasarkan peran & jam WIB 02.15 benar', async () => {

@@ -53,7 +53,14 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !name.trim() || password.length < 4) return;
+    if (!username.trim() || !name.trim()) {
+      onNotify('Username dan nama lengkap wajib diisi.');
+      return;
+    }
+    if (password.length < 6) {
+      onNotify('PIN/password minimal 6 karakter.');
+      return;
+    }
     setBusy(true);
     try {
       await apiAdminCreateUser({
@@ -88,7 +95,11 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
   };
 
   const handleResetPassword = async () => {
-    if (!resetTarget || newPassword.length < 4) return;
+    if (!resetTarget) return;
+    if (newPassword.length < 6) {
+      onNotify('PIN/password minimal 6 karakter.');
+      return;
+    }
     setBusy(true);
     try {
       await apiAdminUpdateUser(resetTarget.id, { password: newPassword });
@@ -135,7 +146,7 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
           </div>
           <div>
             <label className="desktop-field-label">Password / PIN Awal</label>
-            <input type="password" className="desktop-input" style={{ width: '100%' }} placeholder="Min. 4 karakter" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input type="password" className="desktop-input" style={{ width: '100%' }} placeholder="Min. 6 karakter" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
         </div>
         <div>
@@ -210,13 +221,13 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
           <div className="desktop-modal desktop-modal-wide" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 6px' }}>Reset Password: {resetTarget.username}</h3>
             <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--fma-steel-muted)' }}>
-              Masukkan password atau PIN baru minimal 4 karakter.
+              Masukkan password atau PIN baru minimal 6 karakter.
             </p>
             <input
               type="password"
               className="desktop-input"
               style={{ width: '100%' }}
-              placeholder="Password baru"
+              placeholder="Password baru (min. 6 karakter)"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
@@ -227,7 +238,7 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                disabled={busy || newPassword.length < 4}
+                disabled={busy || newPassword.length < 6}
                 onClick={handleResetPassword}
               >
                 Simpan Password

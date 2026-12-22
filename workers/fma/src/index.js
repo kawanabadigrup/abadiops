@@ -7,6 +7,7 @@ import { handleSyncRun } from './routes/sync.js';
 import {
   handleAccurateRefs,
   handleAccurateTest,
+  handleImportReadOnly,
   handlePreviewIa,
   handlePreviewRi,
 } from './routes/accurate.js';
@@ -185,6 +186,9 @@ export function createWorkerHandler(deps = {}) {
           }
           if (request.method === 'POST' && url.pathname === '/api/accurate/preview-ri') {
             return withCors(await handlePreviewRi(request, env, clients));
+          }
+          if (request.method === 'POST' && url.pathname === '/api/accurate/import-readonly') {
+            return withCors(await handleImportReadOnly(request, env, clients));
           }
           if (url.pathname === '/api/admin/users' || url.pathname.startsWith('/api/admin/users/')) {
             return withCors(await handleAdminUsers(request, env, clients));

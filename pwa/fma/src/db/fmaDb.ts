@@ -97,11 +97,35 @@ export async function listOutboxIssues(): Promise<OutboxIssue[]> {
 }
 
 export async function saveCachedUnits(units: HeavyUnit[]): Promise<void> {
-  await fmaDb.cachedUnits.bulkPut(units);
+  await fmaDb.transaction('rw', fmaDb.cachedUnits, async () => {
+    await fmaDb.cachedUnits.clear();
+    if (units.length > 0) {
+      await fmaDb.cachedUnits.bulkPut(units);
+    }
+  });
 }
 
 export async function saveCachedWarehouses(warehouses: FuelWarehouse[]): Promise<void> {
-  await fmaDb.cachedWarehouses.bulkPut(warehouses);
+  await fmaDb.transaction('rw', fmaDb.cachedWarehouses, async () => {
+    await fmaDb.cachedWarehouses.clear();
+    if (warehouses.length > 0) {
+      await fmaDb.cachedWarehouses.bulkPut(warehouses);
+    }
+  });
+}
+
+const LEGACY_DUMMY_WH_IDS = new Set(DUMMY_WAREHOUSES.map((w) => w.id));
+const LEGACY_DUMMY_UNIT_IDS = new Set(DUMMY_UNITS.map((u) => u.id));
+
+export async function readLiveCache(): Promise<DemoDataSnapshot> {
+  const [issues, cachedUnits, cachedWarehouses] = await Promise.all([
+    listOutboxIssues(),
+    fmaDb.cachedUnits.toArray(),
+    fmaDb.cachedWarehouses.toArray(),
+  ]);
+  const units = cachedUnits.filter((u) => !LEGACY_DUMMY_UNIT_IDS.has(u.id));
+  const warehouses = cachedWarehouses.filter((w) => !LEGACY_DUMMY_WH_IDS.has(w.id));
+  return { issues, units, warehouses };
 }
 
 export interface DemoDataSnapshot {

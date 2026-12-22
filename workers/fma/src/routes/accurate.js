@@ -2,6 +2,7 @@ import { requireRole } from '../auth.js';
 import { buildItemAdjustmentPayload } from '../accurate/item-adjustment.js';
 import { extractSolarLinesFromRiDetail } from '../accurate/receive-item.js';
 import { syncAccurateRefs } from '../accurate/stock-refs.js';
+import { importAccurateReadOnly } from '../accurate/import-readonly.js';
 
 export async function handleAccurateTest(request, env, { supa, accurate }) {
   const auth = await requireRole(request, env, supa, ['admin']);
@@ -100,4 +101,28 @@ export async function handlePreviewRi(request, env, { supa, accurate }) {
   }
 
   return Response.json({ ok: true, itemNo, preview: items });
+}
+
+export async function handleImportReadOnly(request, env, { supa, accurate }) {
+  const auth = await requireRole(request, env, supa, ['admin']);
+  if (!auth.ok) {
+    return Response.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  try {
+    const ctx = await supa.rpc('worker_context');
+    const summary = await importAccurateReadOnly({
+      supa,
+      accurate,
+      settings: ctx?.settings || {},
+      syncState: ctx?.sync_state || {},
+      actorId: auth.profile.id,
+    });
+    return Response.json({ ok: true, summary });
+  } catch (err) {
+    return Response.json(
+      { ok: false, error: err.message || 'Gagal menarik data dari Accurate.' },
+      { status: err.status && err.status >= 400 ? err.status : 502 }
+    );
+  }
 }

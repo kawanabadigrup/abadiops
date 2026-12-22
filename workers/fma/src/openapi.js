@@ -898,5 +898,16 @@ export const FMA_OPENAPI_SPEC = {
         },
       },
     },
+    '/api/accurate/import-readonly': {
+      post: {
+        tags: ['Accurate'],
+        summary: 'Tarik referensi, stok gudang, RI, dan riwayat Item Adjustment solar secara read-only (khusus admin)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Ringkasan data yang ditarik dari Accurate' },
+          '403': { description: 'Hanya untuk admin' },
+        },
+      },
+    },
   },
 };

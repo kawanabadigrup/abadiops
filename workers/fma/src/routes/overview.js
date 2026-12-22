@@ -7,14 +7,36 @@ export async function handleGetRefs(request, env, { supa }) {
   }
 
   const userSupa = supa.asUser(auth.jwt);
-  const [units, warehouses] = await Promise.all([
+  const [units, warehouses, recentIssues] = await Promise.all([
     userSupa.select('units', 'is_active=eq.true&select=*&order=code.asc'),
     userSupa.select('warehouses', 'is_active=eq.true&select=*&order=code.asc'),
+    userSupa.select('fuel_issues', 'status=not.in.(ditolak,dibatalkan)&select=unit_id,hm,filled_at&order=filled_at.desc&limit=500'),
   ]);
+
+  const latestByUnit = new Map();
+  for (const iss of recentIssues || []) {
+    if (!iss?.unit_id) continue;
+    const prev = latestByUnit.get(iss.unit_id);
+    if (!prev || Number(iss.hm || 0) > prev.hm) {
+      latestByUnit.set(iss.unit_id, {
+        hm: Number(iss.hm || 0),
+        filled_at: iss.filled_at || null,
+      });
+    }
+  }
+
+  const enrichedUnits = (units || []).map((u) => {
+    const latest = latestByUnit.get(u.id);
+    return {
+      ...u,
+      last_hm: latest ? latest.hm : Number(u.initial_hm ?? 0),
+      last_filled_at: latest?.filled_at || u.initial_hm_at || null,
+    };
+  });
 
   return Response.json({
     ok: true,
-    units: units || [],
+    units: enrichedUnits,
     warehouses: warehouses || [],
   });
 }

@@ -38,6 +38,7 @@ export function K1Dasbor({
   const [rangeDays, setRangeDays] = useState<7 | 14 | 30>(7);
   const [receipts, setReceipts] = useState<ApiReceipt[]>([]);
   const [loadingRi, setLoadingRi] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const loadReceipts = async () => {
     if (!apiLive) return;
@@ -101,6 +102,20 @@ export function K1Dasbor({
   }, [issues, receipts, rangeDays]);
 
   const maxVal = Math.max(100, ...dailySeries.map((d) => Math.max(d.keluar, d.masuk)));
+  const niceMax = Math.ceil(maxVal / 500) * 500;
+  const chartLeft = 48;
+  const chartRight = 14;
+  const chartTop = 18;
+  const chartBottom = 162;
+  const chartHeight = chartBottom - chartTop;
+  const chartWidth = Math.max(460, dailySeries.length * 52 + chartLeft + chartRight);
+  const plotWidth = chartWidth - chartLeft - chartRight;
+  const slotWidth = plotWidth / Math.max(1, dailySeries.length);
+  const hoveredItem = hoveredIdx !== null ? dailySeries[hoveredIdx] ?? null : null;
+  const formatDayFull = (dayKey: string) => {
+    const parts = dayKey.split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dayKey;
+  };
 
   const handleExportCsv = () => {
     const csv = buildCsv(
@@ -181,31 +196,152 @@ export function K1Dasbor({
               <span style={{ color: 'var(--fma-in)' }}>■ Masuk (RI)</span>
             </div>
           </div>
-          <div style={{ width: '100%', overflowX: 'auto' }}>
-            <svg viewBox={`0 0 ${Math.max(420, dailySeries.length * 46)} 190`} style={{ width: '100%', minWidth: 360, height: 190 }}>
-              <line x1="0" y1="158" x2="100%" y2="158" stroke="#D5DBD3" strokeWidth="1" />
+          <div style={{ width: '100%', overflowX: 'auto', position: 'relative' }} onMouseLeave={() => setHoveredIdx(null)}>
+            <svg viewBox={`0 0 ${chartWidth} 194`} style={{ width: '100%', minWidth: 380, height: 194, display: 'block' }}>
+              {[0, 0.5, 1].map((ratio) => {
+                const y = chartBottom - ratio * chartHeight;
+                const val = Math.round(niceMax * ratio);
+                return (
+                  <g key={ratio}>
+                    <line
+                      x1={chartLeft}
+                      y1={y}
+                      x2={chartWidth - chartRight}
+                      y2={y}
+                      stroke={ratio === 0 ? '#CBD5CE' : '#E5EAE3'}
+                      strokeDasharray={ratio === 0 ? undefined : '4 4'}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={chartLeft - 8}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill="#64748B"
+                    >
+                      {val >= 1000 ? `${(val / 1000).toString().replace('.', ',')}rb` : val}
+                    </text>
+                  </g>
+                );
+              })}
+
               {dailySeries.map((item, idx) => {
-                const slot = Math.max(420, dailySeries.length * 46) / dailySeries.length;
-                const center = idx * slot + slot / 2;
-                const outH = Math.round((item.keluar / maxVal) * 135);
-                const inH = Math.round((item.masuk / maxVal) * 135);
+                const slotX = chartLeft + idx * slotWidth;
+                const center = slotX + slotWidth / 2;
+                const outH = Math.round((item.keluar / niceMax) * chartHeight);
+                const inH = Math.round((item.masuk / niceMax) * chartHeight);
+                const isHovered = hoveredIdx === idx;
+                const barW = Math.min(14, Math.max(8, slotWidth * 0.24));
                 return (
                   <g key={item.day}>
-                    <rect x={center - 13} y={158 - outH} width="12" height={Math.max(outH, item.keluar > 0 ? 3 : 0)} rx="3" fill="#2F6DB3">
-                      <title>{`${item.day} Keluar: ${formatRibuan(item.keluar)} L`}</title>
-                    </rect>
-                    <rect x={center + 1} y={158 - inH} width="12" height={Math.max(inH, item.masuk > 0 ? 3 : 0)} rx="3" fill="#B57A00">
-                      <title>{`${item.day} Masuk RI: ${formatRibuan(item.masuk)} L`}</title>
-                    </rect>
-                    {(dailySeries.length <= 14 || idx % 2 === 0) && (
-                      <text x={center} y="176" textAnchor="middle" fontSize="10" fontWeight="700" fill="#526068">
+                    <rect
+                      x={slotX + 2}
+                      y={chartTop - 4}
+                      width={Math.max(8, slotWidth - 4)}
+                      height={chartHeight + 32}
+                      rx="8"
+                      fill={isHovered ? 'rgba(47, 109, 179, 0.08)' : 'transparent'}
+                      style={{ transition: 'fill 140ms ease', cursor: 'pointer' }}
+                    />
+                    <rect
+                      x={center - barW - 1.5}
+                      y={chartBottom - Math.max(outH, item.keluar > 0 ? 4 : 0)}
+                      width={barW}
+                      height={Math.max(outH, item.keluar > 0 ? 4 : 0)}
+                      rx="3"
+                      fill={isHovered ? '#1F5696' : '#2F6DB3'}
+                      style={{ transition: 'all 160ms ease' }}
+                    />
+                    <rect
+                      x={center + 1.5}
+                      y={chartBottom - Math.max(inH, item.masuk > 0 ? 4 : 0)}
+                      width={barW}
+                      height={Math.max(inH, item.masuk > 0 ? 4 : 0)}
+                      rx="3"
+                      fill={isHovered ? '#926100' : '#B57A00'}
+                      style={{ transition: 'all 160ms ease' }}
+                    />
+                    {(dailySeries.length <= 14 || idx % 2 === 0 || isHovered) && (
+                      <text
+                        x={center}
+                        y={chartBottom + 18}
+                        textAnchor="middle"
+                        fontSize="10.5"
+                        fontWeight={isHovered ? '800' : '700'}
+                        fill={isHovered ? '#1E2A30' : '#526068'}
+                        style={{ transition: 'fill 140ms ease' }}
+                      >
                         {item.label}
                       </text>
                     )}
+                    <rect
+                      x={slotX}
+                      y={chartTop - 6}
+                      width={slotWidth}
+                      height={chartHeight + 36}
+                      fill="transparent"
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredIdx(idx)}
+                      onFocus={() => setHoveredIdx(idx)}
+                    />
                   </g>
                 );
               })}
             </svg>
+
+            {hoveredItem && hoveredIdx !== null && (
+              <div
+                className="desktop-chart-tooltip"
+                style={{
+                  left:
+                    hoveredIdx >= dailySeries.length / 2
+                      ? undefined
+                      : `${Math.min(72, Math.max(6, ((chartLeft + (hoveredIdx + 0.5) * slotWidth) / chartWidth) * 100 + 2))}%`,
+                  right:
+                    hoveredIdx >= dailySeries.length / 2
+                      ? `${Math.min(72, Math.max(6, ((chartWidth - (chartLeft + (hoveredIdx + 0.5) * slotWidth)) / chartWidth) * 100 + 2))}%`
+                      : undefined,
+                }}
+              >
+                <div style={{ fontWeight: 800, fontSize: 12, marginBottom: 4, color: '#F2B400' }}>
+                  {formatDayFull(hoveredItem.day)}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 12 }}>
+                  <span style={{ color: '#93C5FD' }}>■ Keluar (IA)</span>
+                  <strong className="font-num">{formatRibuan(hoveredItem.keluar)} L</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 12 }}>
+                  <span style={{ color: '#FCD34D' }}>■ Masuk (RI)</span>
+                  <strong className="font-num">{formatRibuan(hoveredItem.masuk)} L</strong>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 14,
+                    fontSize: 11.5,
+                    marginTop: 5,
+                    paddingTop: 5,
+                    borderTop: '1px solid rgba(255,255,255,0.14)',
+                  }}
+                >
+                  <span style={{ color: '#CBD5E1' }}>Selisih Bersih</span>
+                  <strong
+                    className="font-num"
+                    style={{
+                      color:
+                        hoveredItem.masuk - hoveredItem.keluar < 0
+                          ? '#FCA5A5'
+                          : '#6EE7B7',
+                    }}
+                  >
+                    {hoveredItem.masuk - hoveredItem.keluar > 0 ? '+' : ''}
+                    {formatRibuan(hoveredItem.masuk - hoveredItem.keluar)} L
+                  </strong>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -216,12 +352,17 @@ export function K1Dasbor({
           {warehouses.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--fma-steel-muted)' }}>Belum ada gudang terdaftar.</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {warehouses.map((wh) => {
                 const pct = wh.capacity > 0 ? Math.min(100, Math.round((wh.stock / wh.capacity) * 100)) : 0;
                 const low = pct < 30;
                 return (
-                  <div key={wh.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div
+                    key={wh.id}
+                    className="desktop-hover-row"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 5 }}
+                    title={`${wh.name}: ${formatRibuan(wh.stock)} L tersisa dari ${formatRibuan(wh.capacity)} L`}
+                  >
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                       <span style={{ fontWeight: 800 }}>
                         {wh.code} · {wh.name}
@@ -237,6 +378,7 @@ export function K1Dasbor({
                           height: '100%',
                           background: low ? '#EA580C' : '#059669',
                           borderRadius: 999,
+                          transition: 'width 260ms ease',
                         }}
                       />
                     </div>

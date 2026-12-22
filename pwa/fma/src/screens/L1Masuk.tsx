@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Fuel, Lock, LogIn, User } from 'lucide-react';
+import { Lock, LogIn, User } from 'lucide-react';
+import { AppLogo } from '../components/AppLogo';
 
 interface L1MasukProps {
   onLiveLogin: (username: string, password: string) => Promise<void>;
@@ -36,26 +37,14 @@ export function L1Masuk({
     <div style={{ padding: '24px 16px 32px', display: 'flex', flexDirection: 'column', gap: 16, flex: 1 }}>
       {/* Logo & Site */}
       <div className="card-dark" style={{ textAlign: 'center', padding: '22px 16px' }}>
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: 14,
-            background: 'var(--fma-yellow)',
-            color: 'var(--fma-steel)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 10,
-          }}
-        >
-          <Fuel size={30} strokeWidth={2.4} />
+        <div style={{ display: 'inline-flex', marginBottom: 10 }}>
+          <AppLogo size={64} />
         </div>
-        <div className="font-plate" style={{ fontSize: 28, color: '#FFFFFF', letterSpacing: '0.06em' }}>
-          FMA
+        <div className="font-plate" style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: '0.03em', lineHeight: 1.2 }}>
+          Logistic &amp; Management App
         </div>
-        <div style={{ fontSize: 13, color: '#CBD5E1', fontWeight: 600 }}>
-          Fuel Management App · Site BUPR
+        <div style={{ fontSize: 13, color: '#CBD5E1', fontWeight: 600, marginTop: 4 }}>
+          Site BUPR
         </div>
       </div>
 

@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'FMA — Fuel Management App',
-        short_name: 'FMA',
+        name: 'Logistic & Management App',
+        short_name: 'Logistic App',
         description: 'Pencatatan pengisian solar unit tambang offline-first',
         theme_color: '#F2B400',
         background_color: '#EDEFEA',

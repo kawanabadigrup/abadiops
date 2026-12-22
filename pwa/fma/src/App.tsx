@@ -16,12 +16,11 @@ import {
   getStoredSession,
   getStoredToken,
 } from './api/fmaApi';
-import { DUMMY_UNITS, DUMMY_WAREHOUSES } from './data/dummy';
 import {
   bulkUpdateFuelIssues,
-  ensureSeededDemoData,
   listOutboxIssues,
   queueFuelIssue,
+  readLiveCache,
   saveCachedUnits,
   saveCachedWarehouses,
   saveUserSession,
@@ -96,10 +95,11 @@ export function App() {
   const [apiLive, setApiLive] = useState(false);
   const [hasAccurate, setHasAccurate] = useState(false);
   const { isDesktopViewport, effectiveMode, setModePreference } = useDeviceMode();
-  const [warehouses, setWarehouses] = useState<FuelWarehouse[]>(DUMMY_WAREHOUSES);
-  const [units, setUnits] = useState<HeavyUnit[]>(DUMMY_UNITS);
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(DUMMY_WAREHOUSES[0].id);
+  const [warehouses, setWarehouses] = useState<FuelWarehouse[]>([]);
+  const [units, setUnits] = useState<HeavyUnit[]>([]);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [issues, setIssues] = useState<OutboxIssue[]>([]);
+  const [initialLoading, setInitialLoading] = useState<boolean>(() => Boolean(getStoredToken()));
 
   const reloadOutbox = useCallback(async () => {
     const list = await listOutboxIssues();
@@ -127,11 +127,14 @@ export function App() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const snap = await ensureSeededDemoData();
+      const snap = await readLiveCache();
       if (!active) return;
       setIssues(snap.issues);
       setUnits(snap.units);
       setWarehouses(snap.warehouses);
+      if (snap.warehouses.length > 0) {
+        setSelectedWarehouseId((prev) => prev || snap.warehouses[0].id);
+      }
 
       const health = await fetchApiHealth();
       if (!active) return;
@@ -156,6 +159,7 @@ export function App() {
           }
         }
       }
+      if (active) setInitialLoading(false);
     })();
     return () => {
       active = false;
@@ -232,7 +236,7 @@ export function App() {
       toastTimerRef.current = null;
     }
     const inferredError =
-      /\b(gagal|error|belum dikonfigurasi|belum diatur|tidak ditemukan|tidak valid|wajib|kedaluwarsa|unauthorized|forbidden)\b/i.test(
+      /\b(gagal|error|belum dikonfigurasi|belum diatur|tidak ditemukan|tidak valid|wajib|minimal|kedaluwarsa|unauthorized|forbidden)\b/i.test(
         label
       );
     const kind: 'success' | 'error' = explicitKind ?? (inferredError ? 'error' : 'success');
@@ -591,6 +595,7 @@ export function App() {
         {toastOverlay}
         <DesktopShell
           user={user}
+          isLoading={initialLoading}
           apiLive={apiLive}
           hasAccurate={hasAccurate}
           isOnline={isOnline}
@@ -615,6 +620,7 @@ export function App() {
           onRefillFromDetail={handleRefillFromDetail}
           onUnitsChanged={persistUnits}
           onWarehousesChanged={persistWarehouses}
+          onRefreshLive={refreshLiveData}
           onNotify={showToast}
           onSetModePreference={setModePreference}
         />
@@ -649,7 +655,15 @@ export function App() {
       {toastOverlay}
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {reviewIssue ? (
+        {initialLoading && warehouses.length === 0 ? (
+          <div style={{ padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="fma-skeleton" style={{ height: 56, width: '100%' }} />
+            <div className="fma-skeleton" style={{ height: 34, width: '65%' }} />
+            {[1, 2, 3].map((k) => (
+              <div key={k} className="fma-skeleton" style={{ height: 78, width: '100%' }} />
+            ))}
+          </div>
+        ) : reviewIssue ? (
           <L10PeriksaKoreksi
             issue={reviewIssue}
             user={user}

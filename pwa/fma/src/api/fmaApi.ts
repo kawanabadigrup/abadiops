@@ -43,6 +43,8 @@ interface ApiUnit {
   display_group?: string;
   last_hm?: number | null;
   last_filled_at?: string | null;
+  initial_hm?: number | null;
+  initial_hm_at?: string | null;
   tank_capacity?: number | null;
   min_lph?: number | null;
   max_lph?: number | null;
@@ -251,9 +253,9 @@ function mapUnit(raw: ApiUnit): HeavyUnit {
     code: raw.code,
     kind: raw.kind || group,
     group,
-    lastHm: Number(raw.last_hm ?? 0),
-    lastFilledAt: raw.last_filled_at || new Date(0).toISOString(),
-    isFirstAfterMaster: !raw.last_filled_at,
+    lastHm: Number(raw.last_hm ?? raw.initial_hm ?? 0),
+    lastFilledAt: raw.last_filled_at || raw.initial_hm_at || new Date(0).toISOString(),
+    isFirstAfterMaster: !raw.last_filled_at && !raw.initial_hm_at,
     tankCapacity: Number(raw.tank_capacity ?? 200),
     minLph: Number(raw.min_lph ?? 0),
     maxLph: Number(raw.max_lph ?? 100),
@@ -264,7 +266,7 @@ function mapUnit(raw: ApiUnit): HeavyUnit {
 function mapWarehouse(raw: ApiWarehouse): FuelWarehouse {
   const kind = raw.kind === 'tangki_utama' ? 'tangki_utama' : 'fuel_truck';
   const capacity = Number(raw.capacity ?? 0);
-  const stock = Number(raw.stock ?? raw.accurate_stock_snapshot ?? 0);
+  const stock = Number(raw.accurate_stock_snapshot ?? raw.stock ?? 0);
   return {
     id: raw.id,
     code: raw.code,
@@ -727,5 +729,23 @@ export async function apiTriggerSync(mode: 'all' | 'ia' | 'ri' | 'stock' = 'all'
   return apiFetch('/api/sync/run', {
     method: 'POST',
     body: JSON.stringify({ mode }),
+  });
+}
+
+export async function apiAccurateImportReadOnly(): Promise<{
+  ok: true;
+  summary: {
+    itemNo: string;
+    departmentsCount: number;
+    warehousesCount: number;
+    stockUpdated: number;
+    riUpserted: number;
+    createdUnits: number;
+    importedIssues: number;
+    skippedIssues: number;
+  };
+}> {
+  return apiFetch('/api/accurate/import-readonly', {
+    method: 'POST',
   });
 }

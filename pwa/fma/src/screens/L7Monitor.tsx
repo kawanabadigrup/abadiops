@@ -24,10 +24,12 @@ export function L7Monitor({
   onOpenApproval,
 }: L7MonitorProps) {
   const [groupFilter, setGroupFilter] = useState<'SEMUA' | UnitGroup>('SEMUA');
+  const [windowDays, setWindowDays] = useState<7 | 30>(30);
+  const [showAllAttention, setShowAllAttention] = useState(false);
 
   const summary = useMemo(
-    () => hitungRingkasanMonitor(units, warehouses, issues),
-    [units, warehouses, issues]
+    () => hitungRingkasanMonitor(units, warehouses, issues, Date.now(), windowDays),
+    [units, warehouses, issues, windowDays]
   );
 
   const visibleUnitStats = useMemo(
@@ -41,11 +43,24 @@ export function L7Monitor({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 12px 24px', flex: 1 }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 18, fontWeight: 800 }}>Monitor BBM (L7)</div>
-        <span className={`status-badge ${isOnline ? 'status-disetujui' : 'status-ditolak'}`}>
-          {isOnline ? 'Online' : 'Offline (Cache HP)'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {([7, 30] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`btn btn-sm ${windowDays === d ? 'btn-dark' : 'btn-outline'}`}
+              style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+              onClick={() => setWindowDays(d)}
+            >
+              {d} Hari
+            </button>
+          ))}
+          <span className={`status-badge ${isOnline ? 'status-disetujui' : 'status-ditolak'}`}>
+            {isOnline ? 'Online' : 'Offline (Cache HP)'}
+          </span>
+        </div>
       </div>
 
       {/* 2 KPI Utama */}
@@ -64,7 +79,7 @@ export function L7Monitor({
           <div className="font-num" style={{ fontSize: 30, fontWeight: 800, color: 'var(--fma-steel)' }}>
             {formatRibuan(summary.rataRataHarian7Hari)} L
           </div>
-          <div style={{ fontSize: 12, color: 'var(--fma-steel-muted)' }}>Basis 7 hari terakhir</div>
+          <div style={{ fontSize: 12, color: 'var(--fma-steel-muted)' }}>Basis {windowDays} hari terakhir</div>
         </div>
       </div>
 
@@ -119,6 +134,23 @@ export function L7Monitor({
           <div style={{ fontSize: 13, fontWeight: 800 }}>
             Perlu Perhatian ({summary.attentionItems.length})
           </div>
+          {summary.attentionItems.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setShowAllAttention((v) => !v)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: '#1D4ED8',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                padding: '2px 4px',
+              }}
+            >
+              {showAllAttention ? 'Ringkas' : `Lihat semua (${summary.attentionItems.length})`}
+            </button>
+          )}
         </div>
         {summary.attentionItems.length === 0 ? (
           <div className="status-badge status-disetujui" style={{ borderRadius: 12, padding: 12, fontSize: 13 }}>
@@ -126,8 +158,8 @@ export function L7Monitor({
             Semua stok dan transaksi dalam batas wajar.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {summary.attentionItems.map((item) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {(showAllAttention ? summary.attentionItems : summary.attentionItems.slice(0, 3)).map((item) => {
               const cls = item.severity === 'danger' ? 'status-ditolak' : 'status-peringatan';
               const clickable = Boolean(item.issueId);
               if (clickable && item.issueId) {
@@ -185,7 +217,7 @@ export function L7Monitor({
 
       {/* Konsumsi & Estimasi Isi Tangki per Unit */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 800 }}>Konsumsi & Estimasi Isi Tangki Unit (7 Hari)</div>
+        <div style={{ fontSize: 13, fontWeight: 800 }}>Konsumsi &amp; Estimasi Isi Tangki Unit ({windowDays} Hari)</div>
 
         <div className="filter-strip">
           {GROUPS.map((g) => (
@@ -226,7 +258,7 @@ export function L7Monitor({
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--fma-steel-muted)' }}>
                 <span>
-                  7 hari: <strong>{uStat.fills7Days}x isi</strong> ({formatRibuan(uStat.totalLiter7Days)} L)
+                  {windowDays} hari: <strong>{uStat.fills7Days}x isi</strong> ({formatRibuan(uStat.totalLiter7Days)} L)
                 </span>
                 <span>
                   Batas wajar: {uStat.unit.minLph}–{uStat.unit.maxLph} L/jam
@@ -261,7 +293,7 @@ export function L7Monitor({
                     fontWeight: 600,
                   }}
                 >
-                  Belum cukup data ({uStat.fills7Days}/4 isian dalam 7 hari) untuk estimasi isi tangki.
+                  Belum cukup data ({uStat.fills7Days}/4 isian dalam {windowDays} hari) untuk estimasi isi tangki.
                 </div>
               )}
             </div>

@@ -16,8 +16,13 @@ const GROUPS: Array<'SEMUA' | UnitGroup> = ['SEMUA', 'EXCA', 'DOZER', 'DT', 'SUP
 export function K2LaporanUnit({ units, warehouses, issues }: K2LaporanUnitProps) {
   const [groupFilter, setGroupFilter] = useState<'SEMUA' | UnitGroup>('SEMUA');
   const [search, setSearch] = useState('');
+  const [windowDays, setWindowDays] = useState<7 | 30>(30);
+  const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
 
-  const summary = useMemo(() => hitungRingkasanMonitor(units, warehouses, issues), [units, warehouses, issues]);
+  const summary = useMemo(
+    () => hitungRingkasanMonitor(units, warehouses, issues, Date.now(), windowDays),
+    [units, warehouses, issues, windowDays]
+  );
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -67,9 +72,21 @@ export function K2LaporanUnit({ units, warehouses, issues }: K2LaporanUnitProps)
           <h1 className="desktop-title">Laporan Konsumsi per Unit (K2)</h1>
           <p className="desktop-subtitle">Rekap liter, HM terakhir, rata-rata L/jam, dan estimasi sisa tangki seluruh unit.</p>
         </div>
-        <button type="button" className="btn btn-sm btn-primary" onClick={handleExportCsv}>
-          <Download size={15} /> Ekspor CSV
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {([7, 30] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`btn btn-sm ${windowDays === d ? 'btn-dark' : 'btn-outline'}`}
+              onClick={() => setWindowDays(d)}
+            >
+              {d} Hari
+            </button>
+          ))}
+          <button type="button" className="btn btn-sm btn-primary" onClick={handleExportCsv}>
+            <Download size={15} /> Ekspor CSV
+          </button>
+        </div>
       </div>
 
       {/* Filter bar */}
@@ -102,27 +119,45 @@ export function K2LaporanUnit({ units, warehouses, issues }: K2LaporanUnitProps)
         {rows.length === 0 ? (
           <div style={{ fontSize: 13, color: 'var(--fma-steel-muted)' }}>Tidak ada unit yang cocok dengan filter.</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {rows.slice(0, 15).map((r) => {
               const val = r.avgLph ?? 0;
               const pct = Math.min(100, Math.round((val / maxLph) * 100));
               const outOfRange = r.avgLph !== null && (r.avgLph < r.unit.minLph || (r.unit.maxLph > 0 && r.avgLph > r.unit.maxLph));
+              const isHovered = hoveredUnitId === r.unit.id;
               return (
-                <div key={r.unit.id} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 140px', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontWeight: 800, fontSize: 13 }}>{r.unit.code}</span>
-                  <div style={{ height: 12, background: '#E5E7EB', borderRadius: 999, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${pct}%`,
-                        height: '100%',
-                        borderRadius: 999,
-                        background: outOfRange ? '#DC2626' : '#2F6DB3',
-                      }}
-                    />
+                <div
+                  key={r.unit.id}
+                  className="desktop-hover-row"
+                  onMouseEnter={() => setHoveredUnitId(r.unit.id)}
+                  onMouseLeave={() => setHoveredUnitId(null)}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                >
+                  <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 140px', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontWeight: 800, fontSize: 13 }}>{r.unit.code}</span>
+                    <div style={{ height: 12, background: '#E5E7EB', borderRadius: 999, overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          borderRadius: 999,
+                          background: outOfRange ? '#DC2626' : isHovered ? '#1F5696' : '#2F6DB3',
+                          transition: 'width 240ms ease, background-color 140ms ease',
+                        }}
+                      />
+                    </div>
+                    <span className="font-num" style={{ fontSize: 13, fontWeight: 800, textAlign: 'right', color: outOfRange ? '#DC2626' : 'var(--fma-steel)' }}>
+                      {r.avgLph !== null ? `${formatDesimalId(r.avgLph)} L/j` : '-'} ({r.unit.minLph}-{r.unit.maxLph})
+                    </span>
                   </div>
-                  <span className="font-num" style={{ fontSize: 13, fontWeight: 800, textAlign: 'right', color: outOfRange ? '#DC2626' : 'var(--fma-steel)' }}>
-                    {r.avgLph !== null ? `${formatDesimalId(r.avgLph)} L/j` : '-'} ({r.unit.minLph}-{r.unit.maxLph})
-                  </span>
+                  {isHovered && (
+                    <div style={{ fontSize: 11.5, color: 'var(--fma-steel-muted)', paddingLeft: 120, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                      <span>Total: <strong style={{ color: 'var(--fma-steel)' }}>{formatRibuan(r.totalLiter)} L</strong></span>
+                      <span>Pengisian: <strong style={{ color: 'var(--fma-steel)' }}>{formatRibuan(r.fillCount)}x</strong></span>
+                      <span>HM Terakhir: <strong style={{ color: 'var(--fma-steel)' }}>{formatRibuan(r.lastHm)}</strong></span>
+                      <span>Jenis: <strong style={{ color: 'var(--fma-steel)' }}>{r.unit.kind}</strong></span>
+                    </div>
+                  )}
                 </div>
               );
             })}
