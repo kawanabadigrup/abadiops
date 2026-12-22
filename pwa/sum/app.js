@@ -1029,7 +1029,7 @@ function openCreateForm() {
   // reset
   document.getElementById('cLoc').value='workshop';
   document.getElementById('cKet').value='';
-  ['cOthersDesc','cOthersBp','cOthersTh','cOthersUf'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  ['cOthersDesc','cOthersBp','cOthersTh'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('cOthersWrap').style.display='none';
   document.getElementById('cUnitWrap').style.display='block';
   document.getElementById('cTeamList').innerHTML='';
@@ -1088,7 +1088,6 @@ function updateCreatePreview(){
   if (isOthers) {
     bp=parseFloat(document.getElementById('cOthersBp').value)||0;
     ph=parseFloat(document.getElementById('cOthersTh').value)||0;
-    uf=parseFloat(document.getElementById('cOthersUf').value)||0;
     name=document.getElementById('cOthersDesc').value||'Others';
   } else {
     var cv=document.getElementById('cComp').value;
@@ -1100,7 +1099,7 @@ function updateCreatePreview(){
   if (bp===null && ph===null) { box.style.display='none'; return; }
   var wcSel=document.getElementById('cWc'); var wcOpt=wcSel.options[wcSel.selectedIndex];
   document.getElementById('cPreviewBody').innerHTML =
-    '<b>'+esc(name||'-')+'</b><br>Base Points: '+(bp||0)+' · Target: '+(ph||0)+' jam<br>Unit Factor: '+(uf||1)+' 🔒 · Kondisi: '+esc(wcOpt?wcOpt.textContent:'-');
+    '<b>'+esc(name||'-')+'</b><br>Base Points: '+(bp||0)+' · Target: '+(ph||0)+' jam<br>'+(isOthers ? '' : 'Unit Factor: '+(uf||1)+' 🔒 · ')+'Kondisi: '+esc(wcOpt?wcOpt.textContent:'-');
   box.style.display='block';
 }
 function refreshCreateMechanics() {
@@ -1132,13 +1131,11 @@ function queueCreate(keepOpen) {
     var odesc = document.getElementById('cOthersDesc').value.trim();
     var obp = parseFloat(document.getElementById('cOthersBp').value);
     var oth = parseFloat(document.getElementById('cOthersTh').value);
-    var ouf = parseFloat(document.getElementById('cOthersUf').value);
     if (!odesc) { toast('Deskripsi job Others wajib diisi'); return; }
     if (isNaN(obp) || obp <= 0) { toast('Base points Others wajib > 0'); return; }
     if (isNaN(oth) || oth <= 0) { toast('Target hours Others wajib > 0'); return; }
-    if (isNaN(ouf) || ouf <= 0) { toast('Unit factor Others wajib > 0'); return; }
     payload.component_id = 'COM-OTHERS';
-    payload.others_description = odesc; payload.others_base_points = obp; payload.others_target_hours = oth; payload.others_unit_factor = ouf;
+    payload.others_description = odesc; payload.others_base_points = obp; payload.others_target_hours = oth;
   } else {
     var unit = document.getElementById('cUnit').value;
     if (!unit) { toast('Pilih unit'); return; }
@@ -1172,7 +1169,7 @@ function resetCreateFieldsForNext(){
   document.getElementById('cComp').innerHTML='<option value="">-- Pilih Kategori Dulu --</option>';
   document.getElementById('cComp').value='';
   document.getElementById('cKet').value='';
-  ['cOthersDesc','cOthersBp','cOthersTh','cOthersUf'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  ['cOthersDesc','cOthersBp','cOthersTh'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('cOthersWrap').style.display='none';
   document.getElementById('cUnitWrap').style.display='block';
   document.getElementById('cUnit').value='';
@@ -1241,7 +1238,7 @@ function openApproveForm(woId) {
     'Base Points: '+(a.base_points||0)+' pts<br>'+
     'Target: '+fmtJamMenit(a.target_hours)+' · Aktual: '+fmtJamMenit(a.actual_hours)+
     (atl ? ' ('+esc(atl.label)+' ×'+atl.factor+')' : '')+'<br>'+
-    'Unit Factor: '+(a.unit_factor||1)+' 🔒<br>'+
+    (tampilkanUnitFactor(a) ? 'Unit Factor: '+(a.unit_factor||1)+' 🔒<br>' : '')+
     '🔧 Part: '+esc(partLabel(a.part_type))+
     (a.hour_meter ? '<br>HM: '+esc(a.hour_meter) : '')+(a.kilometers ? ' · KM: '+esc(a.kilometers) : '')+
     ((a.created_by_name||a.created_by) ? '<br>👤 Pembuat: '+esc(namaOrang(a.created_by_name, a.created_by)) : '')+
@@ -2183,7 +2180,7 @@ function monGambarDetailPwa(k) {
     _monKv('Hour meter', k.hour_meter)+_monKv('Kilometer', k.kilometers)+_monKv('Jenis part', part)+
     _monKv('Target jam', (k.effective_target_hours||0)+' jam'+(sumber[k.effective_target_hours_source]||''))+
     _monKv('Base points', (k.effective_base_points||0)+(sumber[k.effective_base_points_source]||''))+
-    _monKv('Unit factor', unit.unit_factor));
+    (tampilkanUnitFactor({is_others:k.is_others, unit_factor:unit.unit_factor}) ? _monKv('Unit factor', unit.unit_factor) : ''));
   h += _monBagian('Tim'+(sumber[k.effective_team_source]||''), _monKv('Anggota', (k.effective_team||[]).map(function(m){ return m.mechanic_name; }).join(', ')));
   h += _monBagian('Riwayat',
     _monKv('Dibuat', fmtDateTime(k.created_at)+' · '+(k.created_by_name||'-'))+
@@ -2481,6 +2478,8 @@ function sumQuickRejectWo(woId) {
     }, 150);
   }
 }
+/** WO Others tidak memakai unit factor (keputusan Gabriel 21 Des 2026); barisnya hanya tampil bila pengalinya bukan 1 (WO lama). */
+function tampilkanUnitFactor(wo) { return !(wo && wo.is_others && (parseFloat(wo.unit_factor)||1) === 1); }
 function sumRenderDetailContent(wo) {
   var isTransfer = (wo.status === 'pending_transfer');
   var transferInfo = isTransfer
@@ -2494,7 +2493,7 @@ function sumRenderDetailContent(wo) {
     '<div><small>Kondisi kerja</small><strong>' + esc(wcLabel(wo.work_condition)) + '</strong></div>' +
     '<div><small>Lokasi</small><strong>' + esc(locLabel(wo.location)) + '</strong></div>' +
     '<div><small>Waktu pengerjaan</small><strong>' + fmtJamMenit(wo.actual_hours) + ' (Target: ' + fmtJamMenit(wo.target_hours) + ')</strong></div>' +
-    '<div><small>Target poin</small><strong>' + (wo.base_points || 0) + ' pts · Unit Factor ' + (wo.unit_factor || 1) + ' 🔒</strong></div>' +
+    '<div><small>Target poin</small><strong>' + (wo.base_points || 0) + ' pts' + (tampilkanUnitFactor(wo) ? ' · Unit Factor ' + (wo.unit_factor || 1) + ' 🔒' : '') + '</strong></div>' +
     '<div><small>Part</small><strong>' + esc(wo.part_type ? partLabel(wo.part_type) : '-') + '</strong></div>' +
     '<div><small>Pembuat</small><strong>' + esc(namaOrang(wo.created_by_name, wo.created_by)) + '</strong></div>' +
     '<div><small>Disubmit</small><strong>' + esc(namaOrang(wo.submitted_by_name, wo.submitted_by)) + '</strong></div>' +

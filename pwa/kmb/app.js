@@ -1253,7 +1253,7 @@ function openCreateForm() {
   }
   document.getElementById('cKet').value='';
   var _mE=document.getElementById('cMeter'); if(_mE) _mE.value='';
-  ['cOthersDesc','cOthersBp','cOthersTh','cOthersUf'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  ['cOthersDesc','cOthersBp','cOthersTh'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('cTeamList').innerHTML='';
   S.crossFunc=false; var _cf=document.getElementById('cCrossFunc'); if(_cf) _cf.checked=false;
   addTeamMember();
@@ -1277,6 +1277,8 @@ function onCompChange() {
 /** Poin & target jam saat membuat WO: hanya L2. 1:1 dgn web (BOLEH_LIHAT_POIN). */
 function bolehLihatPoin(){ return S.role === 'superintendent'; }
 
+/** WO Others tidak memakai unit factor (keputusan Gabriel 21 Des 2026); barisnya hanya tampil bila pengalinya bukan 1 (WO lama). */
+function tampilkanUnitFactor(wo) { return !(wo && wo.is_others && (parseFloat(wo.unit_factor)||1) === 1); }
 function updateCreatePreview(){
   var box=document.getElementById('cPreview'); if(!box) return;
   if(!bolehLihatPoin()){ box.style.display='none'; return; }
@@ -1287,7 +1289,6 @@ function updateCreatePreview(){
   if (isOthers) {
     bp=parseFloat(document.getElementById('cOthersBp').value)||0;
     ph=parseFloat(document.getElementById('cOthersTh').value)||0;
-    uf=parseFloat(document.getElementById('cOthersUf').value)||0;
     name=document.getElementById('cOthersDesc').value||'Others';
   } else if (sec==='tyreman') {
     var cv=document.getElementById('cComp').value;
@@ -1303,7 +1304,7 @@ function updateCreatePreview(){
   if (bp===null && ph===null) { box.style.display='none'; return; }
   var wcSel=document.getElementById('cWc'); var wcOpt=wcSel.options[wcSel.selectedIndex];
   document.getElementById('cPreviewBody').innerHTML =
-    '<b>'+esc(name||'-')+'</b><br>Base Points: '+(bp||0)+' · Target: '+(ph||0)+' jam<br>Unit Factor: '+(uf||1)+' 🔒 · Kondisi: '+esc(wcOpt?wcOpt.textContent:'-');
+    '<b>'+esc(name||'-')+'</b><br>Base Points: '+(bp||0)+' · Target: '+(ph||0)+' jam<br>'+(isOthers ? '' : 'Unit Factor: '+(uf||1)+' 🔒 · ')+'Kondisi: '+esc(wcOpt?wcOpt.textContent:'-');
   box.style.display='block';
 }
 function onPwaOthersToggle() {
@@ -1952,16 +1953,13 @@ function _bacaBarisCreate() {
     var odesc = document.getElementById('cOthersDesc').value.trim();
     var obp = parseFloat(document.getElementById('cOthersBp').value);
     var oth = parseFloat(document.getElementById('cOthersTh').value);
-    var ouf = parseFloat(document.getElementById('cOthersUf').value);
     if (!odesc) return {payload:null, label:'', err:'Deskripsi job Others wajib diisi'};
     if (isNaN(obp) || obp <= 0) return {payload:null, label:'', err:'Base points Others wajib > 0'};
     if (isNaN(oth) || oth <= 0) return {payload:null, label:'', err:'Target hours Others wajib > 0'};
-    if (isNaN(ouf) || ouf <= 0) return {payload:null, label:'', err:'Unit factor Others wajib > 0'};
     payload.component_id = 'COM-OTHERS';
     payload.others_description = odesc;
     payload.others_base_points = obp;
     payload.others_target_hours = oth;
-    payload.others_unit_factor = ouf;
     label = 'Others — ' + odesc;
   } else if (sec === 'tyreman') {
     var compSel = document.getElementById('cComp');
@@ -2034,7 +2032,7 @@ function queueCreate(keepOpen) {
 function resetCreateFieldsForNext(){
   document.getElementById('cKet').value='';
   var _mE=document.getElementById('cMeter'); if(_mE) _mE.value='';
-  ['cOthersDesc','cOthersBp','cOthersTh','cOthersUf'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  ['cOthersDesc','cOthersBp','cOthersTh'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
   var oc=document.getElementById('cOthersCheck'); if(oc) oc.checked=false;
   document.getElementById('cTeamList').innerHTML='';
   addTeamMember();
@@ -2098,7 +2096,7 @@ function openApproveForm(woId) {
         // di sini cukup faktor pengalinya, supaya tak terbaca dua kali.
         (atl ? ' <span class="sub" style="display:inline;margin:0">(faktor ×'+atl.factor+')</span>' : '')+'</span>'+
       '<span class="k">Base points</span><span class="v">'+(a.base_points||0)+' pts</span>'+
-      '<span class="k">Unit factor</span><span class="v">'+(a.unit_factor||1)+' <span class="sub" style="display:inline;margin:0">(tetap)</span></span>'+
+      (tampilkanUnitFactor(a) ? '<span class="k">Unit factor</span><span class="v">'+(a.unit_factor||1)+' <span class="sub" style="display:inline;margin:0">(tetap)</span></span>' : '')+
       ((a.created_by_name || a.created_by) ? '<span class="k">Pembuat</span><span class="v">'+esc(a.created_by_name || a.created_by)+'</span>' : '')+
       '<span class="k">Tim</span><span class="v">'+(a.team||[]).map(function(t){return esc(t.name);}).join(', ')+'</span>'+
       (a.keterangan ? '<span class="k">Keterangan</span><span class="v">'+esc(a.keterangan)+'</span>' : '')+
@@ -4306,7 +4304,7 @@ function renderWoDetailContent(wo, isL2, wid) {
     '<div class="spec-item"><span class="spec-k">Komponen / Job</span><span class="spec-v">' + esc(wo.component_name || '-') + '</span></div>' +
     '<div class="spec-item"><span class="spec-k">Nomor Part / ID</span><span class="spec-v">' + esc(wo.component_id || wo.component_no || wo.part_number || '-') + '</span></div>' +
     '<div class="spec-item"><span class="spec-k">Unit &amp; Tipe</span><span class="spec-v">' + esc(wo.unit_name || '-') + (wo.unit_id ? ' (' + esc(wo.unit_id) + ')' : '') + '</span></div>' +
-    '<div class="spec-item"><span class="spec-k">Unit Factor</span><span class="spec-v">' + (wo.unit_factor || 1) + ' <small style="color:var(--text-secondary)">(tetap)</small></span></div>' +
+    (tampilkanUnitFactor(wo) ? '<div class="spec-item"><span class="spec-k">Unit Factor</span><span class="spec-v">' + (wo.unit_factor || 1) + ' <small style="color:var(--text-secondary)">(tetap)</small></span></div>' : '') +
     '<div class="spec-item"><span class="spec-k">Kondisi Kerja</span><span class="spec-v">' + esc(wcLabel(wo.work_condition)) + '</span></div>' +
     '<div class="spec-item"><span class="spec-k">Lokasi Kerja</span><span class="spec-v">' + esc(locLabel(wo.location)) + '</span></div>' +
     '<div class="spec-item"><span class="spec-k">Base Points</span><span class="spec-v">' + (wo.base_points || 0) + ' pts</span></div>' +

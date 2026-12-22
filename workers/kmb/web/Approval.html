@@ -686,7 +686,7 @@
                       <? if (wo.has_supt_override_bp) { ?><span class="override-badge override-badge-supt">SUPT</span><? } ?>
                     </span>
                   </div>
-                  <div class="wo-detail-row"><span class="detail-label">Unit Factor:</span><span class="detail-value"><?= wo.unit.unit_factor ?> 🔒</span></div>
+                  <? if (!wo.is_others || wo.unit.unit_factor != 1) { ?><div class="wo-detail-row"><span class="detail-label">Unit Factor:</span><span class="detail-value"><?= wo.unit.unit_factor ?> 🔒</span></div><? } ?>
                 </div>
                 <div class="wo-section">
                   <div class="wo-section-title">👥 Team
@@ -1609,6 +1609,7 @@
       updateTargetHoursHint();
       updateBasePointsHint();
       document.getElementById('modalUnitFactor').value = wo.unit.unit_factor + ' (' + wo.unit.unit_name + ')';
+      document.getElementById('modalUnitFactor').parentNode.parentNode.style.display = (wo.is_others && wo.unit.unit_factor == 1) ? 'none' : '';
       renderModalTeam(wo.effective_team);
       // ── Override waktu kerja: prefill dari jam aktual WO (hasil timer mekanik) ──
       // WAJIB lewat dtSet — menulis .value langsung hanya mengubah input hidden,

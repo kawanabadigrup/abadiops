@@ -526,7 +526,8 @@ async function tanganiRun(request, env, url, ctx) {
   if (!bolehTulis(saklar, env)) return kirim({ ok: false, error: 'MAR Web rumah ini masih dilayani GAS.' });
   const arg0 = args[0];
   const woId = (arg0 && typeof arg0 === 'object' && arg0.wo_id) ? String(arg0.wo_id).trim() : '';
-  const h = await jalankanDanSimpan(env, p, url, `run:${fn}`, { jarang: sheetJarang(p, '', `run:${fn}`, woId) }, (G) => {
+  const rentang = rentangPayroll(p, `run:${fn}`, args);
+  const h = await jalankanDanSimpan(env, p, url, `run:${fn}`, { jarang: sheetJarang(p, '', `run:${fn}`, woId), rentang }, (G) => {
     const f = G.fungsiWeb[fn];
     if (typeof f !== 'function') throw new Error(`Script function not found: ${fn}`);
     return hasilRun(f.apply(null, args));
@@ -637,7 +638,7 @@ async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [
 
 // Satu putaran: muat cermin sesuai daftar, siapkan GAS, jalankan kerja. Kembalikan { L, cermin, nilai } atau
 // { belajar: true } bila sheet baru harus dimuat dulu.
-async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null, token = '', izinkanRpc = true }, kerja) {
+async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null, token = '', izinkanRpc = true, rentang = null }, kerja) {
   const { semua, versiSheet, meta } = info || await infoCermin(env, p.skema);
   const perAksi = (p.gas.sheet_per_aksi && Array.isArray(p.gas.sheet_per_aksi[kunci])) ? p.gas.sheet_per_aksi[kunci] : [];
   const perlu = himpunan(PERLU, kunci, [...(p.gas.sheet_dasar || []), ...perAksi]);
@@ -653,7 +654,8 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
   const rpcKhusus = aturRpc ? (typeof aturRpc === 'string' ? aturRpc : aturRpc.rpc) : null;
   const rpcMintaToken = Boolean(aturRpc && typeof aturRpc === 'object' && aturRpc.token);
   const tidakDimuatRpc = [...new Set([...tidakDimuat, ...(p.gas.sheet_tidak_dimuat || [])])];
-  const cermin = (izinkanRpc && rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, {
+  const cermin = (rentang && semua && await bacaCerminPayroll(env, p.skema, rentang, { semua, tidakDimuat }))
+    || (izinkanRpc && rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, {
     semua,
     tidakDimuat: tidakDimuatRpc,
     p_token: rpcMintaToken ? token : null,
@@ -700,12 +702,89 @@ async function jalankanBaca(env, p, url, kunci, kerja, token = '') {
   return { ok: false, alasan: 'terlalu banyak sheet yang harus dipelajari untuk aksi ini', msCermin: 0, msGas: 0 };
 }
 
+// ── Export payroll: hanya periode yang diminta ─────────────────────────────
+// Export payroll membaca seluruh riwayat poin, approval, dan arsip WO, padahal hanya satu periode yang dipakai. Di
+// KMB TRA itu melewati batas memori Worker (exceededMemory, 21 Des 2026), dan riwayatnya bertambah tiap bulan. Fungsi
+// yang terdaftar di gas.payroll.fungsi karena itu membaca lewat RPC gas.payroll.rpc (db/bersama/cermin_baca_payroll.sql),
+// yang hanya mengirim WO di sekitar periodenya beserta poin, approval, dan rincian skornya.
+//
+// Periode, rate, dan rupiah tetap dihitung kode GAS. Untuk pilihan "bulan", rentangnya ditebak dari tanggal potong di
+// profil rumah (payroll.cutoff) ditambah dua hari di kedua ujung. Tebakan itu selalu DIPERIKSA terhadap periode yang
+// ditulis kode GAS di hasilnya (periodeTermuat): kalau tidak tercakup, misalnya tanggal potong diubah di satu tempat
+// saja, data dimuat ulang dari awal bulan sebelumnya sampai akhir bulan itu. Tanpa pemeriksaan ini orang bisa kurang
+// dibayar tanpa ada galat. Kembalikan null = muat seperti biasa (utuh).
+const HARI_MS = 86400000;
+export function rentangPayroll(p, kunci, args) {
+  const a = p.gas.payroll;
+  if (!a || !a.rpc || a.fungsi !== kunci) return null;
+  const x = args[0];
+  const m = x && typeof x === 'object'
+    ? { jenis: x.filter_type, tahun: x.year, bulan: x.month, dari: x.start_date, sampai: x.end_date }
+    : { jenis: x, tahun: args[1], bulan: args[2], dari: args[3], sampai: args[4] };
+  const teks = (t) => new Date(t).toISOString().slice(0, 10);
+  const rentang = (mulai, akhir) => ({ rpc: a.rpc, dari: teks(mulai - 2 * HARI_MS), sampai: teks(akhir + 2 * HARI_MS) });
+  if (m.jenis === 'month') {
+    const th = parseInt(m.tahun, 10); const bl = parseInt(m.bulan, 10); const c = Number(p.payroll && p.payroll.cutoff);
+    if (!(th > 2000 && th < 2200 && bl >= 1 && bl <= 12)) return null;
+    const longgar = rentang(Date.UTC(th, bl - 2, 1), Date.UTC(th, bl, 0));
+    if (!(c >= 1 && c <= 28)) return longgar;
+    const sempit = c === 1 ? rentang(Date.UTC(th, bl - 1, 1), Date.UTC(th, bl, 0)) : rentang(Date.UTC(th, bl - 2, c), Date.UTC(th, bl - 1, c - 1));
+    return { ...sempit, longgar };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(m.dari)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(m.sampai))) return null;
+  const mulai = Date.parse(m.dari); const akhir = Date.parse(m.sampai);
+  return Number.isFinite(mulai) && Number.isFinite(akhir) && mulai <= akhir ? rentang(mulai, akhir) : null;
+}
+
+// Periode yang ditulis kode GAS ("16 Nov – 15 Des 2026", "16 Des 2026 – 15 Jan 2027", "Nov 2026") tercakup rentang yang
+// dimuat, dengan sela minimal satu hari di kedua ujung? Tulisan yang tidak dikenal dianggap TIDAK tercakup.
+const BULAN_ID = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, jun: 6, jul: 7, agu: 8, agt: 8, ags: 8, sep: 9, okt: 10, nov: 11, des: 12 };
+export function periodeTermuat(label, rentang) {
+  const s = String(label || '').trim().toLowerCase();
+  let mulai; let akhir; let q;
+  if ((q = /^([a-z]{3}) (\d{4})$/.exec(s)) && BULAN_ID[q[1]]) {
+    mulai = Date.UTC(+q[2], BULAN_ID[q[1]] - 1, 1); akhir = Date.UTC(+q[2], BULAN_ID[q[1]], 0);
+  } else if ((q = /^(\d{1,2}) ([a-z]{3})(?: (\d{4}))? [–—-] (\d{1,2}) ([a-z]{3}) (\d{4})$/.exec(s)) && BULAN_ID[q[2]] && BULAN_ID[q[5]]) {
+    mulai = Date.UTC(+(q[3] || q[6]), BULAN_ID[q[2]] - 1, +q[1]); akhir = Date.UTC(+q[6], BULAN_ID[q[5]] - 1, +q[4]);
+  } else return false;
+  return mulai <= akhir && mulai - HARI_MS >= Date.parse(rentang.dari) && akhir + HARI_MS <= Date.parse(rentang.sampai);
+}
+
+// null bila RPC belum terpasang atau gagal: pemanggil memuat utuh seperti sebelumnya.
+async function bacaCerminPayroll(env, skema, rentang, { semua, tidakDimuat }) {
+  let r;
+  try {
+    r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${rentang.rpc}`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_skema: skema, p_hanya: semua.filter((n) => !tidakDimuat.includes(n)), p_dari: rentang.dari, p_sampai: rentang.sampai }),
+    });
+  } catch (e) {
+    console.warn(JSON.stringify({ event: 'baca_payroll_gagal', rumah: env.RUMAH, status: 'network' }));
+    return null;
+  }
+  if (!r.ok) {
+    console.warn(JSON.stringify({ event: 'baca_payroll_gagal', rumah: env.RUMAH, status: r.status, detail: (await r.text()).slice(0, 160) }));
+    return null;
+  }
+  const j = await r.json();
+  const sheets = { ...(j?.sheets || {}) };
+  for (const t of tidakDimuat) if (!(t in sheets)) sheets[t] = { tidak_dimuat: true };
+  return { meta: j?.meta || {}, semua_sheet: j?.semua_sheet || semua, sebagian: j?.sebagian || [], sheets };
+}
+
 // Jalankan kode GAS, lalu simpan tulisannya dalam satu transaksi (public.cermin_tulis). Konkurensi optimistis:
 // bila sheet yang ditulis berubah sejak dibaca, baca ulang dan jalankan ulang, paling banyak COBA_TULIS kali.
 // Seperti di GAS (Sheets tidak transaksional), tulisan tetap disimpan walaupun fungsi kemudian melempar galat;
 // galatnya dikembalikan di nilai.galat. Hasil hanya dikirim bila tulisannya benar-benar tersimpan.
-async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = null }, kerja) {
+async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = null, rentang = null }, kerja) {
   let info;
+  // Export payroll pekerjaan terberat di Worker ini: sheet simpanan dari permintaan lain dilepas dulu.
+  if (rentang) SHEET_CACHE.clear();
   try {
     info = await infoCermin(env, p.skema, { segar: true });
   } catch (e) {
@@ -715,15 +794,22 @@ async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = nul
   for (let ulang = 1; ulang <= ULANG_MUAT + COBA_TULIS; ulang++) {
     let h;
     try {
-      h = await putaran(env, p, url, kunci, { jarang, pemicu, info, izinkanRpc: false }, kerja);
+      h = await putaran(env, p, url, kunci, { jarang, pemicu, info, izinkanRpc: false, rentang }, kerja);
     } catch (e) {
       return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, coba: ulang };
     }
     if (h.belajar) continue;
+    if (h.cermin.sebagian && rentang && rentang.longgar && !periodeTermuat(h.nilai.nilai && h.nilai.nilai.data && h.nilai.nilai.data.period, rentang)) {
+      console.warn(JSON.stringify({ event: 'payroll_rentang_longgar', rumah: env.RUMAH, dari: rentang.dari, sampai: rentang.sampai }));
+      rentang = rentang.longgar;
+      continue;
+    }
     const C = h.C;
     if (C.baca_dilewati.length) return { ok: false, alasan: `membaca sheet yang tidak dimuat (${C.baca_dilewati.join(', ')})`, coba: ulang };
     if (C.tidak_aman.length) return { ok: false, alasan: `memakai baris yang tidak dimuat (${C.tidak_aman.join('; ')})`, coba: ulang };
     const ekspor = h.L.__ekspor();
+    // Sheet yang hanya dimuat sebagian (export payroll) tidak pernah disimpan: ulangi dengan memuat utuh.
+    if ((h.cermin.sebagian || []).some((n) => n in ekspor)) { rentang = null; continue; }
     // keluar: web push dari putaran INI (yang tersimpan); putaran yang kalah konflik dibuang beserta push-nya.
     if (!Object.keys(ekspor).length) return { ok: true, nilai: perlu(h.nilai), ringkas: 'tanpa-tulisan', coba: ulang, muat: h.muat, keluar: C.keluar || [] };
     let perubahan;

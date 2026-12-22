@@ -127,6 +127,19 @@ export function buatLayanan(D, host) {
     var o = bagianZona(t, ZONA).off, a = Math.abs(o);
     return 'GMT' + (o < 0 ? '-' : '+') + pad(Math.floor(a / 60), 2) + pad(a % 60, 2) + ' (' + namaZona + ')';
   }
+  // toLocale*String bawaan membuat Intl.DateTimeFormat baru di setiap panggilan (±0,4 md). Export payroll memanggilnya
+  // puluhan ribu kali: lebih dari separuh CPU-nya habis di sini. Pemformat yang sama dipakai ulang, HANYA bila pilihannya
+  // menyebut medan yang membuat hasil bawaan sama dengan Intl.DateTimeFormat (tanpa medan tambahan dari spesifikasi).
+  var fmtLokal = {};
+  var MEDAN_TANGGAL = ['weekday', 'year', 'month', 'day'], MEDAN_JAM = ['hour', 'minute', 'second', 'dayPeriod', 'fractionalSecondDigits'];
+  function formatLokal(d, l, o, medan, bawaan) {
+    var pilihan = Object.assign({ timeZone: ZONA }, o);
+    var ada = medan.some(function (m) { return pilihan[m] !== undefined; });
+    if ((l !== undefined && typeof l !== 'string') || !ada || pilihan.dateStyle !== undefined || pilihan.timeStyle !== undefined || isNaN(NativeDate.prototype.getTime.call(d))) return bawaan.call(d, l, pilihan);
+    var k = l + '|' + JSON.stringify(pilihan);
+    if (!fmtLokal[k]) fmtLokal[k] = new Intl.DateTimeFormat(l, pilihan);
+    return fmtLokal[k].format(new NativeDate(NativeDate.prototype.getTime.call(d)));
+  }
   class DateZona extends NativeDate {
     constructor() {
       var a = arguments;
@@ -173,9 +186,9 @@ export function buatLayanan(D, host) {
     }
     toDateString() { var b = lokal(this); return b ? HARI[b.E] + ' ' + BLN[b.M - 1] + ' ' + pad(b.d, 2) + ' ' + pad(b.y, 4) : 'Invalid Date'; }
     toTimeString() { var b = lokal(this); return b ? pad(b.H, 2) + ':' + pad(b.m, 2) + ':' + pad(b.s, 2) + ' ' + teksZona(this.getTime()) : 'Invalid Date'; }
-    toLocaleString(l, o) { return NativeDate.prototype.toLocaleString.call(this, l, Object.assign({ timeZone: ZONA }, o)); }
-    toLocaleDateString(l, o) { return NativeDate.prototype.toLocaleDateString.call(this, l, Object.assign({ timeZone: ZONA }, o)); }
-    toLocaleTimeString(l, o) { return NativeDate.prototype.toLocaleTimeString.call(this, l, Object.assign({ timeZone: ZONA }, o)); }
+    toLocaleString(l, o) { return formatLokal(this, l, o, MEDAN_TANGGAL.concat(MEDAN_JAM), NativeDate.prototype.toLocaleString); }
+    toLocaleDateString(l, o) { return formatLokal(this, l, o, MEDAN_TANGGAL, NativeDate.prototype.toLocaleDateString); }
+    toLocaleTimeString(l, o) { return formatLokal(this, l, o, MEDAN_JAM, NativeDate.prototype.toLocaleTimeString); }
   }
   function salin(x) { return x === undefined || x === null ? '' : (x instanceof NativeDate ? new DateZona(x.getTime()) : x); }
 
@@ -184,7 +197,7 @@ export function buatLayanan(D, host) {
   // Semua properti dalam diisi di sini: Proxy tanpaDikenal menjawab properti yang belum ada dengan fungsi pencatat.
   function Lembar(nama, v, lebar, dilewati) {
     this._nama = nama; this._v = v; this._lebar = lebar; this._dilewati = !!dilewati; this._id = DAFTAR.length + 1;
-    this._akhir = null; this._berubah = false; this._jarang = null;
+    this._akhir = null; this._berubah = false; this._jarang = null; this._hanyaBaca = false;
   }
   function adaIsi(x) { return x !== undefined && x !== null && x !== ''; }
   Lembar.prototype = {
@@ -265,6 +278,7 @@ export function buatLayanan(D, host) {
         var r = this._l._v[this._b - 1 + i];
         if (r === TIDAK_DIMUAT) { catatSekali(CATAT.tidak_aman, this._l._nama + ' dibaca di baris yang tidak dimuat'); r = []; }
         r = r || [];
+        if (this._l._hanyaBaca && this._k === 1 && this._nk === r.length) { out.push(r); continue; }
         var baris = [];
         for (var j = 0; j < this._nk; j++) baris.push(salin(r[this._k - 1 + j]));
         out.push(baris);
@@ -384,6 +398,15 @@ export function buatLayanan(D, host) {
       var lj = pasangLembar(nama, vj, s.headers.length, false);
       // lastIndexOf: pada nama kolom kembar, data->>kolom di server berisi kolom yang terakhir.
       lj._jarang = { kolom: s.headers.lastIndexOf(s.jarang.kolom), nilai: String(s.jarang.nilai) };
+      return;
+    }
+    // Sheet yang dimuat sebagian (export payroll) hanya dibaca dan tidak pernah disimpan. Barisnya dipindah, bukan
+    // disalin: isi JSON-nya dilepas sambil dibaca, dan getValues membagikan baris yang sama (Rentang.getValues).
+    if ((D.sebagian || []).indexOf(nama) !== -1) {
+      var vs = [s.headers.slice()];
+      for (var i = 0; i < s.rows.length; i++) { vs.push(barisDariCermin(s, s.rows[i])); s.rows[i] = null; }
+      s.rows = [];
+      pasangLembar(nama, vs, s.headers.length, false)._hanyaBaca = true;
       return;
     }
     var v = s.headers.length ? [s.headers.slice()].concat(s.rows.map(function (r) { return barisDariCermin(s, r); })) : [];
@@ -1301,5 +1324,6 @@ export function dataDariCermin(cermin, zonaSkrip) {
     dilewati: String(meta.sheet_dilewati || '').split(',').map((s) => s.trim()).filter(Boolean),
     sinkron: meta.sinkron_terakhir || null,
     sheets: cermin.sheets || {},
+    sebagian: cermin.sebagian || [],
   };
 }
