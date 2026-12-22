@@ -12,6 +12,17 @@ Formatnya:
 
 ---
 
+### 2026-12-22 · Gabriel (+ Claude) · bersama — paket 4 rumah: export payroll per periode, status false, Unit Factor Others, nomor ID & WO, pengaman poin, approve muat sebagian
+- Berubah (branch `paket-4rumah-20261221`, rincian di `tambalan/2026-12-21-paket-4rumah/README.md`):
+  1. Export payroll keempat rumah membaca satu periode lewat RPC `cermin_baca_payroll` (`db/bersama/cermin_baca_payroll.sql`, `config/rumah.json` gas.payroll, `workers/bersama/gas-rumah.js`, `gas-layanan.js`, `xlsx.js`). KMB TRA di workerd: gagal di heap 200 MB → berhasil di 72 MB; 12 berkas payroll identik sel demi sel.
+  2. `is_active` FALSE hilang dari daftar pilihan, tetap di payroll dengan kolom Status; kosong = aktif.
+  3. Isian Unit Factor WO Others dihapus dari web dan PWA; faktor 1 kecuali ada di Config_Units.
+  4. `generateId` berurutan bila jam sama (rumus SUM) di TRA/Projek/BUPR; pemilih nomor WO tidak lagi bergantung pada jam (`_nomorWoKe_`) di keempat rumah.
+  5. Pengaman poin tim di `awardPointsToMechanics` (TRA/Projek/BUPR): tulis ulang bila ada anggota tanpa baris poin, gagal → AuditLogs `poin_tim_tidak_lengkap`.
+  6. Approve Projek & BUPR memuat sheet besar sebagian (`sheet_jarang_wo` + `sheet_per_aksi` seperti TRA, `_queryRowsByCol`); Projek L2 ±800 → ±250 ms.
+  7. Bagian `gas-kamar.js` (tidak di git) ada terenkripsi di `tambalan/2026-12-21-paket-4rumah/gas-kamar.patch.enc`; pasang dengan `pasang-gas.mjs` dan `PAKET_GAS_KUNCI` dari `abadiops.env`.
+- Belum selesai / berikutnya: Raka memasang bagian gas, menjalankan SQL `cermin_baca_payroll` di Supabase, staging, lalu deploy keempat Worker. `gas-kamar.js` tidak ikut commit; perubahan 2–6 di dalamnya hilang bila dibundel ulang dari GAS.
+
 ### 2026-12-21 · Raka (+ Antigravity) · fma (`pwa/fma/`, `docs/fma/`) — toast error merah, data dummy `schema fma`, dan panduan Accurate
 - Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR maupun melakukan deploy MAR):
   1. Toast notifikasi di `pwa/fma/src/App.tsx`: error otomatis tampil lingkaran merah (`#DC2626`) + ikon silang (`X`) + auto-close 5 detik (sukses tetap hijau centang 1,5 detik). Diverifikasi `tsc --noEmit`, `npm test` (22/22), `vite build`, dan di-deploy ke `abadiops-fma` (Version ID `229563e3-6929-422f-afb4-2937d3674701`, live HTTP 200).
