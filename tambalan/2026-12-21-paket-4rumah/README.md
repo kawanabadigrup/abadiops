@@ -14,12 +14,12 @@ Disiapkan Claude atas permintaan Gabriel, 21–22 Des 2026, di branch `paket-4ru
 
 ## Pasang
 
-1. Ambil branch ini: `git fetch origin && git checkout paket-4rumah-20261221`, atau gabungkan ke `staging`. Semua perubahan berkas yang ada di git sudah ter-commit di branch ini.
-2. Pasang bagian `gas-kamar.js` (tidak ada di git karena repo publik; dikirim terenkripsi). Dari akar repo:
+1. Gabungkan branch ini ke `main` (atau `staging` dulu). Semua perubahan berkas yang ada di git sudah ter-commit di branch ini.
+2. Pasang bagian `gas-kamar.js` (tidak ada di git karena `workers/*/gas/` di `.gitignore`; patch-nya di `gas/`). Dari akar repo:
    ```bash
-   node tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs <jalur abadiops.env>
+   node tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs
    ```
-   - Kuncinya `PAKET_GAS_KUNCI` di `abadiops.env` yang dikirim Gabriel.
+   - Tidak butuh env atau berkas tambahan.
    - Tambahkan `--periksa` untuk mengecek saja.
    - Semua patch diperiksa dulu; kalau satu saja tidak pas, tidak ada berkas yang diubah.
    - Akhir baris `gas-kamar.js` (CRLF dan LF bercampur) dijaga.

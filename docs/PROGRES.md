@@ -20,8 +20,8 @@ Formatnya:
   4. `generateId` berurutan bila jam sama (rumus SUM) di TRA/Projek/BUPR; pemilih nomor WO tidak lagi bergantung pada jam (`_nomorWoKe_`) di keempat rumah.
   5. Pengaman poin tim di `awardPointsToMechanics` (TRA/Projek/BUPR): tulis ulang bila ada anggota tanpa baris poin, gagal → AuditLogs `poin_tim_tidak_lengkap`.
   6. Approve Projek & BUPR memuat sheet besar sebagian (`sheet_jarang_wo` + `sheet_per_aksi` seperti TRA, `_queryRowsByCol`); Projek L2 ±800 → ±250 ms.
-  7. Bagian `gas-kamar.js` (tidak di git) ada terenkripsi di `tambalan/2026-12-21-paket-4rumah/gas-kamar.patch.enc`; pasang dengan `pasang-gas.mjs` dan `PAKET_GAS_KUNCI` dari `abadiops.env`.
-- Belum selesai / berikutnya: Raka memasang bagian gas, menjalankan SQL `cermin_baca_payroll` di Supabase, staging, lalu deploy keempat Worker. `gas-kamar.js` tidak ikut commit; perubahan 2–6 di dalamnya hilang bila dibundel ulang dari GAS.
+  7. Bagian `gas-kamar.js` (tidak di git) ada sebagai patch di `tambalan/2026-12-21-paket-4rumah/gas/`; pasang dengan `node tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs` (tanpa env).
+- Belum selesai / berikutnya: Raka menggabungkan ke main, memasang bagian gas, menjalankan SQL `cermin_baca_payroll` di Supabase, staging, lalu deploy keempat Worker. `gas-kamar.js` tidak ikut commit; perubahan 2–6 di dalamnya hilang bila dibundel ulang dari GAS.
 
 ### 2026-12-21 · Raka (+ Antigravity) · fma (`pwa/fma/`, `docs/fma/`) — toast error merah, data dummy `schema fma`, dan panduan Accurate
 - Berubah (terisolasi penuh di modul FMA, tidak menyentuh rumah MAR maupun melakukan deploy MAR):
