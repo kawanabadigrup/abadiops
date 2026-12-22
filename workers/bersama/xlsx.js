@@ -14,7 +14,7 @@
  *
  * Kompresi memakai node:zlib (Worker: compatibility flag nodejs_compat), sinkron karena kode GAS sinkron.
  */
-import { deflateRawSync } from 'node:zlib';
+import { deflateRawSync, constants } from 'node:zlib';
 import { Buffer } from 'node:buffer';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -98,8 +98,7 @@ function formatDipakai(lembar) {
   return s;
 }
 
-function susunLembar(l, sst, peta) {
-  const potong = [];
+function susunLembar(l, sst, peta, potong) {
   const lewati = (b, k) => {
     for (const g of l.gabung) if (b >= g.b && b < g.b + g.nb && k >= g.k && k < g.k + g.nk) return b !== g.b || k !== g.k;
     return false;
@@ -153,7 +152,6 @@ function susunLembar(l, sst, peta) {
     potong.push(`<mergeCells count="${l.gabung.length}">${l.gabung.map((g) => `<mergeCell ref="${huruf(g.k)}${g.b}:${huruf(g.k + g.nk - 1)}${g.b + g.nb - 1}"/>`).join('')}</mergeCells>`);
   }
   potong.push('</worksheet>');
-  return potong;
 }
 
 // ── ZIP ───────────────────────────────────────────────────────────────────
@@ -162,11 +160,26 @@ const CRC = (() => {
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; }
   return t;
 })();
-function crc32(buf) {
-  let c = -1;
-  for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8);
-  return (c ^ -1) >>> 0;
+// Berkas ZIP yang dimampatkan sambil disusun. XML lembar payroll belasan MB; menyusunnya utuh dulu (teks, lalu Buffer)
+// melewati batas memori Worker. Tiap ±256 KB dimampatkan dengan Z_SYNC_FLUSH: hasilnya berakhir di batas byte, jadi
+// sambungannya tetap satu aliran deflate yang sah; potongan terakhir menutupnya (Z_FINISH).
+const POTONGAN = 256 * 1024;
+function berkasBertahap(nama) {
+  let tampung = [], panjang = 0, crc = -1, asli = 0;
+  const padat = [];
+  const kuras = (akhir) => {
+    const b = Buffer.from(tampung.join(''), 'utf8');
+    tampung = []; panjang = 0;
+    for (let i = 0; i < b.length; i++) crc = CRC[(crc ^ b[i]) & 255] ^ (crc >>> 8);
+    asli += b.length;
+    padat.push(deflateRawSync(b, { finishFlush: akhir ? constants.Z_FINISH : constants.Z_SYNC_FLUSH }));
+  };
+  return {
+    push(...teks) { for (const t of teks) { tampung.push(t); panjang += t.length; if (panjang >= POTONGAN) kuras(false); } },
+    selesai() { kuras(true); return { nama, padat, crc: (crc ^ -1) >>> 0, asli }; },
+  };
 }
+const berkasUtuh = (nama, isi) => { const b = berkasBertahap(nama); b.push(isi); return b.selesai(); };
 function waktuDos(d) {
   return {
     waktu: (d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | Math.floor(d.getUTCSeconds() / 2),
@@ -177,24 +190,22 @@ function zip(berkas) {
   const { waktu, tanggal } = waktuDos(new Date());
   const lokal = [], pusat = [];
   let offset = 0;
-  for (const { nama, isi } of berkas) {
-    const data = Buffer.isBuffer(isi) ? isi : Buffer.from(isi, 'utf8');
-    const padat = deflateRawSync(data);
+  for (const { nama, padat, crc, asli } of berkas) {
+    const ukuran = padat.reduce((s, b) => s + b.length, 0);
     const n = Buffer.from(nama, 'utf8');
-    const crc = crc32(data);
     const h = Buffer.alloc(30);
     h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0, 6); h.writeUInt16LE(8, 8);
     h.writeUInt16LE(waktu, 10); h.writeUInt16LE(tanggal, 12); h.writeUInt32LE(crc, 14);
-    h.writeUInt32LE(padat.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26); h.writeUInt16LE(0, 28);
+    h.writeUInt32LE(ukuran, 18); h.writeUInt32LE(asli, 22); h.writeUInt16LE(n.length, 26); h.writeUInt16LE(0, 28);
     const c = Buffer.alloc(46);
     c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0, 8); c.writeUInt16LE(8, 10);
     c.writeUInt16LE(waktu, 12); c.writeUInt16LE(tanggal, 14); c.writeUInt32LE(crc, 16);
-    c.writeUInt32LE(padat.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28);
+    c.writeUInt32LE(ukuran, 20); c.writeUInt32LE(asli, 24); c.writeUInt16LE(n.length, 28);
     c.writeUInt16LE(0, 30); c.writeUInt16LE(0, 32); c.writeUInt16LE(0, 34); c.writeUInt16LE(0, 36); c.writeUInt32LE(0, 38);
     c.writeUInt32LE(offset, 42);
-    lokal.push(h, n, padat);
+    lokal.push(h, n, ...padat);
     pusat.push(c, n);
-    offset += 30 + n.length + padat.length;
+    offset += 30 + n.length + ukuran;
   }
   const ukuranPusat = pusat.reduce((s, b) => s + b.length, 0);
   const e = Buffer.alloc(22);
@@ -220,9 +231,15 @@ export function susunXlsx(model) {
     if (i === undefined) { i = teks.length; indeks.set(s, i); teks.push(s); }
     return i;
   };
-  const berkasLembar = lembar.map((l, i) => ({ nama: `xl/worksheets/sheet${i + 1}.xml`, isi: Buffer.from(susunLembar(l, sst, peta).join(''), 'utf8') }));
-  const sharedStrings = `${XML}<sst xmlns="${NS}" count="${rujukan}" uniqueCount="${teks.length}">`
-    + teks.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${esc(s)}</t></si>`).join('') + '</sst>';
+  const berkasLembar = lembar.map((l, i) => {
+    const b = berkasBertahap(`xl/worksheets/sheet${i + 1}.xml`);
+    susunLembar(l, sst, peta, b);
+    return b.selesai();
+  });
+  const sharedStrings = berkasBertahap('xl/sharedStrings.xml');
+  sharedStrings.push(`${XML}<sst xmlns="${NS}" count="${rujukan}" uniqueCount="${teks.length}">`);
+  for (const s of teks) sharedStrings.push(`<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${esc(s)}</t></si>`);
+  sharedStrings.push('</sst>');
   const workbook = `${XML}<workbook xmlns="${NS}" xmlns:r="${NS_R}"><workbookPr/><sheets>`
     + lembar.map((l, i) => `<sheet state="visible" name="${escAttr(l.nama)}" sheetId="${i + 1}" r:id="rId${i + 3}"/>`).join('')
     + '</sheets><definedNames/><calcPr/></workbook>';
@@ -241,12 +258,12 @@ export function susunXlsx(model) {
   const relAkar = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
     + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
   return zip([
-    { nama: '[Content_Types].xml', isi: jenis },
-    { nama: '_rels/.rels', isi: relAkar },
-    { nama: 'xl/workbook.xml', isi: workbook },
-    { nama: 'xl/_rels/workbook.xml.rels', isi: relWorkbook },
-    { nama: 'xl/styles.xml', isi: gaya },
-    { nama: 'xl/sharedStrings.xml', isi: sharedStrings },
+    berkasUtuh('[Content_Types].xml', jenis),
+    berkasUtuh('_rels/.rels', relAkar),
+    berkasUtuh('xl/workbook.xml', workbook),
+    berkasUtuh('xl/_rels/workbook.xml.rels', relWorkbook),
+    berkasUtuh('xl/styles.xml', gaya),
+    sharedStrings.selesai(),
     ...berkasLembar,
   ]);
 }
