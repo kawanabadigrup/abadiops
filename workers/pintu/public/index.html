@@ -59,10 +59,60 @@
 <script>
 (function () {
   var KUNCI_RUMAH = 'abadi_rumah_terakhir';
+  var KUNCI_SESI = 'abadi_sesi_terakhir';
   var e = React.createElement;
   var useState = React.useState;
   var useEffect = React.useEffect;
   var useRef = React.useRef;
+
+  function alamatRumahSah(alamat) {
+    return typeof alamat === 'string' && /^https:\/\/[a-z0-9-]+\.abadiops\.com\/$/.test(alamat);
+  }
+
+  function bacaSesi() {
+    try {
+      var item = JSON.parse(localStorage.getItem(KUNCI_SESI) || 'null');
+      if (item && typeof item.token === 'string' && item.token.trim() && alamatRumahSah(item.alamat_rumah)) {
+        return {
+          token: item.token.trim(),
+          nama: item.nama || '',
+          rumah: item.rumah || '',
+          nama_rumah: item.nama_rumah || '',
+          alamat_rumah: item.alamat_rumah,
+          web_rumah: item.web_rumah || '',
+          mode: item.mode === 'pwa' || item.mode === 'web' ? item.mode : ''
+        };
+      }
+    } catch (err) {}
+    return null;
+  }
+
+  function simpanSesi(sesi) {
+    if (!sesi || !sesi.token || !alamatRumahSah(sesi.alamat_rumah)) return;
+    try {
+      localStorage.setItem(KUNCI_SESI, JSON.stringify({
+        token: sesi.token,
+        nama: sesi.nama || '',
+        rumah: sesi.rumah || '',
+        nama_rumah: sesi.nama_rumah || '',
+        alamat_rumah: sesi.alamat_rumah,
+        web_rumah: sesi.web_rumah || '',
+        mode: sesi.mode || '',
+        updated_at: Date.now()
+      }));
+      localStorage.setItem(KUNCI_RUMAH, JSON.stringify({
+        alamat: sesi.alamat_rumah,
+        nama: sesi.nama_rumah || ''
+      }));
+    } catch (err) {}
+  }
+
+  function hapusSesi() {
+    try {
+      localStorage.removeItem(KUNCI_SESI);
+      localStorage.removeItem(KUNCI_RUMAH);
+    } catch (err) {}
+  }
 
   function AppLoginAbadiops() {
     var [token, setToken] = useState('');
@@ -71,29 +121,64 @@
     var [terakhir, setTerakhir] = useState(null);
     var [pilihan, setPilihan] = useState(null);
     var inputRef = useRef(null);
+    var digantiManualRef = useRef(false);
 
-    // Muat riwayat rumah terakhir dari localStorage
+    // Muat sesi terakhir atau tangani token dari URL saat halaman dibuka
     useEffect(function () {
-      try {
-        var item = JSON.parse(localStorage.getItem(KUNCI_RUMAH) || 'null');
-        if (item && /^https:\/\/[a-z0-9-]+\.abadiops\.com\/$/.test(item.alamat)) {
-          setTerakhir(item);
-        }
-      } catch (err) {}
-
-      // Tangani token dari URL hash (#token=...) atau query string (?token=...)
       var dariAlamat = '';
       try {
         var m = /(?:^#|&)token=([^&]+)/.exec(location.hash || '');
         dariAlamat = m ? decodeURIComponent(m[1]) : (new URLSearchParams(location.search).get('token') || '');
       } catch (err) {}
-      
+
       if (dariAlamat.trim()) {
         try { history.replaceState(null, '', location.pathname); } catch (err) {}
         var tClean = dariAlamat.trim();
         setToken(tClean);
         jalankanLogin(tClean);
+        return;
       }
+
+      var sesi = bacaSesi();
+      if (sesi) {
+        setPilihan(sesi);
+        // Verifikasi diam-diam di latar agar data rumah tetap segar & token nonaktif otomatis keluar
+        fetch('/api/pintu', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: sesi.token })
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (digantiManualRef.current) return;
+          if (data && data.success && data.alamat_rumah) {
+            var segar = {
+              token: sesi.token,
+              nama: data.nama || '',
+              rumah: data.rumah || sesi.rumah || '',
+              nama_rumah: data.nama_rumah || '',
+              alamat_rumah: data.alamat_rumah || '',
+              web_rumah: data.web_rumah || '',
+              mode: sesi.mode || ''
+            };
+            simpanSesi(segar);
+            setPilihan(segar);
+          } else if (data && data.success === false && data.error && data.error.indexOf('Server sedang sibuk') === -1) {
+            hapusSesi();
+            setPilihan(null);
+            setPesan({ teks: data.error, jenis: 'salah' });
+          }
+        })
+        .catch(function () {});
+        return;
+      }
+
+      try {
+        var item = JSON.parse(localStorage.getItem(KUNCI_RUMAH) || 'null');
+        if (item && alamatRumahSah(item.alamat)) {
+          setTerakhir(item);
+        }
+      } catch (err) {}
     }, []);
 
     function jalankanLogin(tokenAkses) {
@@ -103,6 +188,7 @@
         return;
       }
 
+      digantiManualRef.current = false;
       setLoading(true);
       setPesan({ teks: 'Memeriksa token di semua rumah… (bisa sampai 15 detik)', jenis: '' });
 
@@ -114,14 +200,20 @@
       .then(function (res) { return res.json(); })
       .then(function (data) {
         if (data && data.success && data.alamat_rumah) {
-          setLoading(false);
-          setPilihan({
+          var sesiLama = bacaSesi();
+          var modeLama = (sesiLama && sesiLama.token === t) ? sesiLama.mode : '';
+          var sesiBaru = {
             token: t,
             nama: data.nama || '',
+            rumah: data.rumah || '',
             nama_rumah: data.nama_rumah || '',
             alamat_rumah: data.alamat_rumah || '',
-            web_rumah: data.web_rumah || ''
-          });
+            web_rumah: data.web_rumah || '',
+            mode: modeLama
+          };
+          simpanSesi(sesiBaru);
+          setLoading(false);
+          setPilihan(sesiBaru);
           setPesan({ teks: '', jenis: '' });
           return;
         }
@@ -136,23 +228,38 @@
 
     function handleBukaAplikasiPWA() {
       if (!pilihan) return;
-      try {
-        localStorage.setItem(KUNCI_RUMAH, JSON.stringify({
-          alamat: pilihan.alamat_rumah,
-          nama: pilihan.nama_rumah
-        }));
-      } catch (err) {}
+      simpanSesi({
+        token: pilihan.token,
+        nama: pilihan.nama,
+        rumah: pilihan.rumah,
+        nama_rumah: pilihan.nama_rumah,
+        alamat_rumah: pilihan.alamat_rumah,
+        web_rumah: pilihan.web_rumah,
+        mode: 'pwa'
+      });
       setPesan({ teks: 'Membuka aplikasi PWA ' + pilihan.nama_rumah + '…', jenis: 'ok' });
       location.replace(pilihan.alamat_rumah + '#token=' + encodeURIComponent(pilihan.token));
     }
 
     function handleBukaWebBiasa() {
       if (!pilihan || !pilihan.web_rumah) return;
+      simpanSesi({
+        token: pilihan.token,
+        nama: pilihan.nama,
+        rumah: pilihan.rumah,
+        nama_rumah: pilihan.nama_rumah,
+        alamat_rumah: pilihan.alamat_rumah,
+        web_rumah: pilihan.web_rumah,
+        mode: 'web'
+      });
       setPesan({ teks: 'Membuka web ' + pilihan.nama_rumah + '…', jenis: 'ok' });
       location.replace(pilihan.web_rumah + '?token=' + encodeURIComponent(pilihan.token));
     }
 
     function handleGantiToken() {
+      digantiManualRef.current = true;
+      hapusSesi();
+      setTerakhir(null);
       setPilihan(null);
       setToken('');
       setLoading(false);
@@ -171,7 +278,7 @@
         pilihan ? 'Pilih mode akses yang Anda inginkan:' : 'Masukkan token akses Anda.'
       ),
       e('div', { className: 'kartu' },
-        // Tombol Lanjut ke Rumah Terakhir (jika ada sesi sebelumnya)
+        // Tombol Lanjut ke Rumah Terakhir (hanya fallback bila belum ada sesi tersimpan)
         (!pilihan && terakhir) ? e('div', { className: 'kotak-lanjut' },
           e('button', {
             type: 'button',
@@ -208,7 +315,7 @@
           }, loading ? 'Memeriksa…' : 'Masuk')
         ) : null,
 
-        // Pilihan PWA vs Web Biasa (setelah token valid)
+        // Pilihan PWA vs Web Biasa (setelah token valid / dari akun terakhir)
         pilihan ? e('div', null,
           e('p', { className: 'salam' }, 'Halo' + (pilihan.nama ? ', ' + pilihan.nama : '') + '!'),
           e('p', { className: 'salam-rumah' }, pilihan.nama_rumah),
@@ -217,7 +324,9 @@
             onClick: handleBukaAplikasiPWA
           },
             '📱 Aplikasi PWA',
-            e('span', { className: 'pilih-ket' }, 'untuk HP / lapangan (offline-first)')
+            e('span', { className: 'pilih-ket' },
+              'untuk HP / lapangan (offline-first)' + (pilihan.mode === 'pwa' ? ' · Terakhir dipakai' : '')
+            )
           ),
           pilihan.web_rumah ? e('button', {
             type: 'button',
@@ -225,13 +334,15 @@
             onClick: handleBukaWebBiasa
           },
             '🖥️ Web Biasa',
-            e('span', { className: 'pilih-ket' }, 'untuk laptop / desktop (menu lengkap)')
+            e('span', { className: 'pilih-ket' },
+              'untuk laptop / desktop (menu lengkap)' + (pilihan.mode === 'web' ? ' · Terakhir dipakai' : '')
+            )
           ) : null,
           e('button', {
             type: 'button',
             className: 'tautan',
             onClick: handleGantiToken
-          }, 'Bukan Anda? Ganti token')
+          }, 'Bukan Anda? Ganti akun / token')
         ) : null,
 
         // Notifikasi / Pesan Status
