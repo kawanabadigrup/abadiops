@@ -29,7 +29,7 @@ export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify, onDataImp
     project_no: '',
     description_template: 'HM {hm} - {unit} - {code}',
     detail_notes_template: 'HM {hm}',
-    ia_number_prefix: '',
+    ia_number_prefix: 'LMA - ',
     hm_tolerance: 1.5,
     sync_enabled: false,
     ri_start_date: '',
@@ -175,7 +175,16 @@ export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify, onDataImp
           </div>
           <div>
             <label className="desktop-field-label">Prefix No. IA</label>
-            <input className="desktop-input" style={{ width: '100%' }} value={settings.ia_number_prefix || ''} onChange={(e) => setSettings({ ...settings, ia_number_prefix: e.target.value })} />
+            <input
+              className="desktop-input"
+              style={{ width: '100%' }}
+              placeholder="LMA - "
+              value={settings.ia_number_prefix || ''}
+              onChange={(e) => setSettings({ ...settings, ia_number_prefix: e.target.value })}
+            />
+            <div style={{ fontSize: 11, color: 'var(--fma-steel-muted)', marginTop: 3 }}>
+              Selalu diawali &quot;LMA&quot; di depan (mis. LMA - FMA-0000001).
+            </div>
           </div>
           <div style={{ gridColumn: 'span 2' }}>
             <label className="desktop-field-label">Template Keterangan IA</label>

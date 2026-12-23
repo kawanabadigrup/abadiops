@@ -92,7 +92,7 @@ export function L7Monitor({
             <div key={stat.warehouse.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="font-plate" style={{ fontSize: 15, background: 'var(--fma-yellow)', padding: '2px 8px', borderRadius: 6 }}>
+                  <span className="font-plate" style={{ fontSize: 15, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 6 }}>
                     {stat.warehouse.code}
                   </span>
                   <span style={{ fontSize: 14, fontWeight: 700 }}>{stat.warehouse.name}</span>
@@ -237,7 +237,7 @@ export function L7Monitor({
             <div key={uStat.unit.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="font-plate" style={{ fontSize: 16, background: 'var(--fma-yellow)', padding: '2px 8px', borderRadius: 6 }}>
+                  <span className="font-plate" style={{ fontSize: 16, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 6 }}>
                     {uStat.unit.code}
                   </span>
                   <div>

@@ -354,6 +354,7 @@ export function L2IsiBbm({
                           style={{
                             fontSize: 16,
                             background: isLast ? 'var(--fma-yellow)' : '#E2E8F0',
+                            color: isLast ? '#FFFFFF' : 'var(--fma-steel)',
                             padding: '4px 10px',
                             borderRadius: 8,
                           }}
@@ -363,7 +364,7 @@ export function L2IsiBbm({
                         <div>
                           <div style={{ fontSize: 15, fontWeight: 700 }}>{wh.name}</div>
                           {isLast && (
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#92400E' }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#1E40AF' }}>
                               Sumber terakhir dipakai
                             </div>
                           )}
@@ -502,12 +503,13 @@ export function L2IsiBbm({
                             padding: '8px 6px',
                             border: active ? '2px solid var(--fma-steel)' : '1px solid var(--fma-border)',
                             background: active ? 'var(--fma-yellow)' : '#F8FAFC',
+                            color: active ? '#FFFFFF' : 'var(--fma-steel)',
                             cursor: 'pointer',
                             textAlign: 'center',
                           }}
                         >
                           <div className="font-plate" style={{ fontSize: 17 }}>{u.code}</div>
-                          <div className="font-num" style={{ fontSize: 13, fontWeight: 700, color: 'var(--fma-steel-muted)' }}>
+                          <div className="font-num" style={{ fontSize: 13, fontWeight: 700, color: active ? '#CBD5E1' : 'var(--fma-steel-muted)' }}>
                             HM {formatRibuan(u.lastHm)}
                           </div>
                         </button>
@@ -554,7 +556,7 @@ export function L2IsiBbm({
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--fma-steel-muted)' }}>
                   {selectedWarehouse.code}
                 </span>
-                <span className="font-plate" style={{ fontSize: 18, background: 'var(--fma-yellow)', padding: '3px 10px', borderRadius: 8 }}>
+                <span className="font-plate" style={{ fontSize: 18, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '3px 10px', borderRadius: 8 }}>
                   {selectedUnit.code}
                 </span>
               </div>
@@ -581,7 +583,7 @@ export function L2IsiBbm({
                       style={{
                         background: active ? 'var(--fma-yellow)' : '#F1F5F9',
                         border: active ? '2px solid var(--fma-steel)' : '1px solid var(--fma-border)',
-                        color: 'var(--fma-steel)',
+                        color: active ? '#FFFFFF' : 'var(--fma-steel)',
                       }}
                     >
                       <span className="font-num" style={{ fontSize: 22 }}>{formatRibuan(ql)}</span> L

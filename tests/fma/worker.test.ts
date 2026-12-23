@@ -86,6 +86,21 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     expect(form['detailItem[0].itemAdjustmentType']).toBe('ADJUSTMENT_OUT');
     expect(form['detailItem[0].quantity']).toBe('150');
     expect(form.description).toBe('HM 12.358 - EX01 - FMA-0000001');
+    expect(form.number).toBe('LMA - FMA-0000001');
+
+    const withCustomPrefix = buildItemAdjustmentPayload(
+      {
+        code: 'FMA-0000002',
+        unit_code: 'EX01',
+        accurate_dept: 'EX01',
+        accurate_warehouse: 'Fuel Truck 01',
+        liter: 50,
+        hm: 100,
+        filled_at: '2026-12-17T20:00:00Z',
+      },
+      { ia_number_prefix: 'BUPR-' }
+    );
+    expect(withCustomPrefix.number).toBe('LMA - BUPR-FMA-0000002');
   });
 
   it('mencegah IA dobel saat timeout jaringan lewat lookup item-adjustment/list.do', async () => {

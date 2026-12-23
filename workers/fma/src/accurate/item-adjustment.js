@@ -30,6 +30,18 @@ export function renderTemplate(template, vars) {
     .replace(/\{liter\}/g, vars.liter);
 }
 
+export function formatIaNumber(prefix, code) {
+  const raw = String(prefix || '');
+  const trimmedStart = raw.trimStart();
+  if (!trimmedStart) {
+    return `LMA - ${code}`;
+  }
+  if (/^LMA\b/i.test(trimmedStart)) {
+    return `${trimmedStart}${code}`;
+  }
+  return `LMA - ${trimmedStart}${code}`;
+}
+
 export function buildItemAdjustmentPayload(issue, settings) {
   const hmStr = formatHmRibuan(issue.hm);
   const vars = {
@@ -51,8 +63,8 @@ export function buildItemAdjustmentPayload(issue, settings) {
     'detailItem[0].detailNotes': renderTemplate(settings.detail_notes_template || 'HM {hm}', vars),
   };
 
-  if (settings.ia_number_prefix) {
-    form.number = `${settings.ia_number_prefix}${issue.code}`;
+  if (issue.code) {
+    form.number = formatIaNumber(settings.ia_number_prefix, issue.code);
   }
   if (settings.branch_name) {
     form.branchName = settings.branch_name;

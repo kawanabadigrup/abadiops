@@ -358,7 +358,7 @@ export function L11Admin({
       {tab === 'user' && (
         <>
           <form onSubmit={handleAddUser} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontWeight: 800, fontSize: 14 }}>Tambah Pengguna FMA</div>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>Tambah Pengguna LMA</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <input placeholder="Username" value={userName} onChange={(e) => setUserName(e.target.value)} style={inputStyle} />
               <input placeholder="Nama Lengkap" value={userFullName} onChange={(e) => setUserFullName(e.target.value)} style={inputStyle} />

@@ -12,6 +12,20 @@ Formatnya:
 
 ---
 
+### 2026-12-23 · Raka (+ Antigravity) · fma & sum & bersama — tema/logo LMA, prefix LMA, perbaikan RI/stok, deploy 4 rumah MAR, & perbaikan UI mobile SUM
+- Berubah:
+  1. `bersama` (paket 4 rumah): patch keempat `workers/*/gas/gas-kamar.js` lokal via `tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs`, pasang RPC `public.cermin_baca_payroll` di Supabase Gedung 1, dan deploy keempat Worker MAR produksi (`kmb` `77824053-42af-4e9c-8ab8-e390ab57df39`, `kmbbupr` `2ff34ebd-bb43-428b-91b5-2060fd220c88`, `kmbprojek` `6b4b4903-319e-4add-a8b9-3a3b4794561b`, `sum` `2492b216-c59d-4365-baa3-b3905ad8d602`) dengan `/api/sehat` HTTP 200.
+  2. `sum`: perbaiki overlap kartu `Pending Approvals` di layar HP (`workers/sum/src/ui-approval-transform.js` → `ui-approval.js`), verifikasi `WO Approved` & 3 proyek MAR lainnya (`kmb`, `kmbbupr`, `kmbprojek`) aman di mobile, dan deploy `abadiops-sum` (Version ID `1a4ae8ea-4661-411a-910b-14ac5eccaa00`).
+  3. `fma` (LMA): ganti logo (`AppLogo.tsx`, `favicon.svg`) & tema warna UI ke Navy/Slate LMA (`#0F294A`, `#0B1F3A`, `#F4F7FA`, `#D8E2EE`), rapikan sisa label teks `FMA` → `LMA` di K4/K7/L11, tambahkan `formatIaNumber()` di `item-adjustment.js` agar nomor IA selalu diawali `LMA - `, perbaiki format cursor `receive-item.js` (`formatWibDateTime`) + `sync.js` (ikut tarik stok saat tarik RI) + `fma.warehouse_current_stock` (ikut hitung status `DITERIMA`/`DIFAKTUR`/`RECEIVED`/`BILLED`/`PARTIAL_BILLED`). Lulus unit test (`workers/fma` 16/16, `pwa/fma` 22/22) dan deploy `abadiops-fma` (Version ID `940e8e1f-b4be-43d7-bbe4-04cc6d038b37`).
+- Belum selesai / berikutnya: uji keluar solar end-to-end 1 transaksi lewat LMA → Accurate (`LMA - FMA-...` & penurunan stok), tambah departemen baru di Accurate oleh Dira sesuai format LMA, sesuaikan kapasitas tangki/batas wajar L/jam resmi di K5, tambah akun pengguna di K7, dan push/merge `staging` ke remote.
+
+### 2026-12-22 · Raka (+ Antigravity) · bersama (`workers/pintu/`) — simpan sesi login terakhir di pintu `abadiops.com`
+- Berubah:
+  1. `workers/pintu/public/index.html`: simpan sesi terakhir (`token`, `nama`, `rumah`, `nama_rumah`, `alamat_rumah`, `web_rumah`, `mode`) di `localStorage` (`abadi_sesi_terakhir`) saat login berhasil maupun saat memilih **Aplikasi PWA** / **Web Biasa**.
+  2. Saat membuka `abadiops.com` kembali tanpa parameter `?token=`/`#token=`, pintu langsung memulihkan akun terakhir (`pilihan`) sehingga pengguna tidak perlu mengetik ulang token setiap saat, sambil memverifikasi token secara diam-diam di latar belakang (bila token ternyata nonaktif, sesi otomatis dibersihkan).
+  3. Tombol `Bukan Anda? Ganti akun / token` membersihkan sesi tersimpan (`abadi_sesi_terakhir` & `abadi_rumah_terakhir`).
+- Belum selesai / berikutnya: sudah di-deploy ke produksi `abadiops-pintu` (Version ID `3532ce7c-7610-40ae-80aa-cde0fbb4e3aa`); belum di-commit/push ke git (working tree `staging` masih memiliki perubahan FMA lokal lain).
+
 ### 2026-12-22 · Gabriel (+ Claude) · bersama — paket 4 rumah: export payroll per periode, status false, Unit Factor Others, nomor ID & WO, pengaman poin, approve muat sebagian
 - Berubah (branch `paket-4rumah-20261221`, rincian di `tambalan/2026-12-21-paket-4rumah/README.md`):
   1. Export payroll keempat rumah membaca satu periode lewat RPC `cermin_baca_payroll` (`db/bersama/cermin_baca_payroll.sql`, `config/rumah.json` gas.payroll, `workers/bersama/gas-rumah.js`, `gas-layanan.js`, `xlsx.js`). KMB TRA di workerd: gagal di heap 200 MB → berhasil di 72 MB; 12 berkas payroll identik sel demi sel.

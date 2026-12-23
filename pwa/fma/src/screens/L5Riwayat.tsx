@@ -120,7 +120,7 @@ export function L5Riwayat({ issues, isOnline, onSyncNow, onSelectIssue }: L5Riwa
           className="card"
           style={{
             background: '#FEF3C7',
-            borderColor: '#F59E0B',
+            borderColor: 'var(--fma-yellow)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -245,7 +245,7 @@ export function L5Riwayat({ issues, isOnline, onSyncNow, onSelectIssue }: L5Riwa
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span
                           className="font-plate"
-                          style={{ fontSize: 16, background: 'var(--fma-yellow)', padding: '2px 8px', borderRadius: 6 }}
+                          style={{ fontSize: 16, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 6 }}
                         >
                           {item.unitCode}
                         </span>

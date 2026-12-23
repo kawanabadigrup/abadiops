@@ -217,7 +217,7 @@ export function L9Approval({
 
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="font-plate" style={{ fontSize: 16, background: 'var(--fma-yellow)', padding: '2px 8px', borderRadius: 6 }}>
+                        <span className="font-plate" style={{ fontSize: 16, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 6 }}>
                           {item.unitCode}
                         </span>
                         <span className="font-num" style={{ fontSize: 20, fontWeight: 800 }}>

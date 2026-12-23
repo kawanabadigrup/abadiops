@@ -118,7 +118,7 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
       <div className="desktop-header">
         <div>
           <h1 className="desktop-title">Manajemen Pengguna (K7)</h1>
-          <p className="desktop-subtitle">Kelola akun 5 peran sesuai PRD FMA, aktif/nonaktifkan akses, dan reset password.</p>
+          <p className="desktop-subtitle">Kelola akun 5 peran sesuai PRD LMA, aktif/nonaktifkan akses, dan reset password.</p>
         </div>
         <button type="button" className="btn btn-sm btn-outline" onClick={loadUsers} disabled={loading || !apiLive}>
           <RefreshCw size={15} /> Muat Ulang
@@ -126,7 +126,7 @@ export function K7Pengguna({ apiLive, onNotify }: K7PenggunaProps) {
       </div>
 
       <form className="card" onSubmit={handleCreateUser} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>Tambah Pengguna FMA</div>
+        <div style={{ fontSize: 15, fontWeight: 800 }}>Tambah Pengguna LMA</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
           <div>
             <label className="desktop-field-label">Username</label>

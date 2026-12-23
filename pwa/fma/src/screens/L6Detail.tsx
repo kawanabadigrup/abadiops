@@ -126,7 +126,7 @@ export function L6Detail({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span
             className="font-plate"
-            style={{ fontSize: 22, background: 'var(--fma-yellow)', padding: '3px 12px', borderRadius: 10 }}
+            style={{ fontSize: 22, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '3px 12px', borderRadius: 10 }}
           >
             {issue.unitCode}
           </span>

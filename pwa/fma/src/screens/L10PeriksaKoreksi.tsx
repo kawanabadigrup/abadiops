@@ -169,7 +169,7 @@ export function L10PeriksaKoreksi({
       {/* Info Pengisi & Nilai Asli */}
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="font-plate" style={{ fontSize: 20, background: 'var(--fma-yellow)', padding: '2px 10px', borderRadius: 8 }}>
+          <span className="font-plate" style={{ fontSize: 20, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 10px', borderRadius: 8 }}>
             {issue.unitCode}
           </span>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--fma-steel-muted)' }}>

@@ -28,7 +28,7 @@ export async function handleSyncRun(request, env, { supa, accurate }) {
   if (mode === 'all' || mode === 'ri') {
     result.ri = await syncReceiveItems({ supa, accurate, settings, syncState });
   }
-  if (mode === 'all' || mode === 'stock') {
+  if (mode === 'all' || mode === 'stock' || mode === 'ri') {
     result.stock = await syncStockSnapshots({ supa, accurate, settings });
   }
 

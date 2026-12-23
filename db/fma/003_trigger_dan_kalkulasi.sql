@@ -35,7 +35,7 @@ AS $$
     SELECT COALESCE(SUM(r.qty_liter), 0) AS total_in
     FROM fma.fuel_receipts r
     JOIN wh ON wh.id = r.warehouse_id
-    WHERE upper(r.status) IN ('APPROVED', 'DISETUJUI')
+    WHERE upper(r.status) IN ('APPROVED', 'DISETUJUI', 'DITERIMA', 'DIFAKTUR', 'RECEIVED', 'BILLED', 'PARTIAL_BILLED')
       AND r.trans_date >= wh.opening_date
   ),
   iss AS (

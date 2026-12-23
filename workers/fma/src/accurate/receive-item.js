@@ -4,6 +4,21 @@
 
 import { formatWibDate } from './item-adjustment.js';
 
+export function formatWibDateTime(isoOrDate) {
+  const raw = String(isoOrDate || '');
+  if (/^\d{2}\/\d{2}\/\d{4}/.test(raw)) return raw;
+  const dt = new Date(isoOrDate);
+  if (Number.isNaN(dt.getTime())) return raw;
+  const wib = new Date(dt.getTime() + 7 * 3600 * 1000);
+  const dd = String(wib.getUTCDate()).padStart(2, '0');
+  const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = wib.getUTCFullYear();
+  const hh = String(wib.getUTCHours()).padStart(2, '0');
+  const mi = String(wib.getUTCMinutes()).padStart(2, '0');
+  const ss = String(wib.getUTCSeconds()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+}
+
 export function parseWibDateToIso(ddmmyyyy) {
   const m = String(ddmmyyyy || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return null;
@@ -42,7 +57,7 @@ export async function syncReceiveItems({ supa, accurate, settings, syncState, no
 
   if (cursor) {
     query['filter.lastUpdate.op'] = 'GREATER_EQUAL_THAN';
-    query['filter.lastUpdate.val[0]'] = cursor;
+    query['filter.lastUpdate.val[0]'] = formatWibDateTime(cursor);
   } else if (settings?.ri_start_date) {
     const [yyyy, mm, dd] = String(settings.ri_start_date).split('-');
     query['filter.transDate.op'] = 'GREATER_EQUAL_THAN';
@@ -73,7 +88,7 @@ export async function syncReceiveItems({ supa, accurate, settings, syncState, no
 
   await supa.rpc('worker_set_state', {
     p_job_name: 'receive_items',
-    p_cursor: maxLastUpdate || new Date(nowFn()).toISOString(),
+    p_cursor: maxLastUpdate || formatWibDateTime(nowFn()),
     p_meta: { checked: headers.length, upserted },
     p_ok: true,
   });

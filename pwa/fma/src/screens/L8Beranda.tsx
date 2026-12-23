@@ -247,7 +247,7 @@ export function L8Beranda({
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="font-plate" style={{ fontSize: 15, background: 'var(--fma-yellow)', padding: '2px 8px', borderRadius: 6 }}>
+                  <span className="font-plate" style={{ fontSize: 15, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 6 }}>
                     {item.unitCode}
                   </span>
                   <span className="font-num" style={{ fontSize: 18, fontWeight: 800 }}>

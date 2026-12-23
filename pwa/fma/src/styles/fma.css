@@ -1,14 +1,14 @@
 :root {
   color-scheme: light only;
-  --fma-yellow: #F2B400;
-  --fma-yellow-soft: #FEF3C7;
-  --fma-steel: #1E2A30;
-  --fma-steel-muted: #526068;
-  --fma-concrete: #EDEFEA;
+  --fma-yellow: #0F294A;
+  --fma-yellow-soft: #E6EEF8;
+  --fma-steel: #0B1F3A;
+  --fma-steel-muted: #52657D;
+  --fma-concrete: #F4F7FA;
   --fma-card: #FFFFFF;
-  --fma-border: #D5DBD3;
-  --fma-out: #2F6DB3;
-  --fma-in: #B57A00;
+  --fma-border: #D8E2EE;
+  --fma-out: #1D4ED8;
+  --fma-in: #0284C7;
 
   /* Status colors */
   --st-abu-bg: #E5E7EB;
@@ -88,20 +88,20 @@ select {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #E0A600;
+  background: #183D6E;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(242, 180, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(15, 41, 74, 0.28);
 }
 
 .btn-dark:hover:not(:disabled) {
-  background: #141D22;
+  background: #071629;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(30, 42, 48, 0.25);
+  box-shadow: 0 4px 12px rgba(11, 31, 58, 0.28);
 }
 
 .btn-outline:hover:not(:disabled) {
-  background: #F4F7F3;
-  border-color: #9FB09E;
+  background: #EEF3F8;
+  border-color: #94A3B8;
   transform: translateY(-1px);
 }
 
@@ -159,8 +159,8 @@ select {
 
 .step-pill.active {
   background: var(--fma-yellow);
-  border-color: var(--fma-steel);
-  color: var(--fma-steel);
+  border-color: var(--fma-yellow);
+  color: #FFFFFF;
 }
 
 .step-pill.done {
@@ -194,7 +194,7 @@ select {
 
 .btn-primary {
   background: var(--fma-yellow);
-  color: var(--fma-steel);
+  color: #FFFFFF;
 }
 
 .btn-dark {
@@ -443,13 +443,13 @@ select {
 }
 
 .desktop-nav-item.active {
-  background: var(--fma-yellow);
-  color: var(--fma-steel);
+  background: #2563EB;
+  color: #FFFFFF;
 }
 
 .desktop-nav-item.active:hover {
-  background: var(--fma-yellow);
-  color: var(--fma-steel);
+  background: #1D4ED8;
+  color: #FFFFFF;
   transform: none;
 }
 
@@ -497,8 +497,8 @@ select {
 
 .desktop-kpi-grid .card:hover {
   transform: translateY(-2px);
-  border-color: #B8C4B6;
-  box-shadow: 0 8px 20px rgba(30, 42, 48, 0.08);
+  border-color: #94A3B8;
+  box-shadow: 0 8px 20px rgba(15, 41, 74, 0.08);
 }
 
 .desktop-hover-row {
@@ -508,7 +508,7 @@ select {
 }
 
 .desktop-hover-row:hover {
-  background: #F4F7F3;
+  background: #EEF3F8;
 }
 
 @keyframes fmaTooltipIn {
@@ -525,7 +525,7 @@ select {
 .desktop-chart-tooltip {
   position: absolute;
   top: 8px;
-  background: rgba(30, 42, 48, 0.96);
+  background: rgba(11, 31, 58, 0.96);
   color: #FFFFFF;
   border-radius: 12px;
   padding: 10px 13px;
@@ -542,7 +542,7 @@ select {
 }
 
 .fma-skeleton {
-  background: linear-gradient(90deg, #E5E9E3 25%, #F3F5F1 50%, #E5E9E3 75%);
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
   background-size: 200% 100%;
   animation: fmaShimmer 1.35s infinite linear;
   border-radius: 10px;
@@ -571,7 +571,7 @@ select {
 .desktop-table th {
   text-align: left;
   padding: 10px 12px;
-  background: #F4F6F2;
+  background: #EEF3F8;
   color: var(--fma-steel-muted);
   font-size: 11px;
   font-weight: 800;
@@ -596,7 +596,7 @@ select {
 }
 
 .desktop-table tbody tr:hover {
-  background: #F2F6F0;
+  background: #EEF3F8;
 }
 
 .desktop-input {
@@ -618,7 +618,7 @@ select {
 .desktop-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(30, 42, 48, 0.55);
+  background: rgba(11, 31, 58, 0.55);
   z-index: 50;
   display: flex;
   align-items: center;

@@ -106,7 +106,7 @@ export function L3Konfirmasi({
       {/* Ringkasan */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="font-plate" style={{ fontSize: 24, background: 'var(--fma-yellow)', padding: '3px 12px', borderRadius: 10 }}>
+          <span className="font-plate" style={{ fontSize: 24, background: 'var(--fma-yellow)', color: '#FFFFFF', padding: '3px 12px', borderRadius: 10 }}>
             {draft.unit.code}
           </span>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fma-steel-muted)' }}>

@@ -98,7 +98,7 @@ export function K4StokRi({ apiLive, isAdmin, warehouses, issues, onNotify }: K4S
       <div className="desktop-header">
         <div>
           <h1 className="desktop-title">Stok & Receive Item (K4)</h1>
-          <p className="desktop-subtitle">Perbandingan stok FMA vs snapshot Accurate, riwayat Receive Item (RI), dan mutasi harian.</p>
+          <p className="desktop-subtitle">Perbandingan stok LMA vs snapshot Accurate, riwayat Receive Item (RI), dan mutasi harian.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="btn btn-sm btn-outline" onClick={loadData} disabled={loading || !apiLive}>
@@ -120,7 +120,7 @@ export function K4StokRi({ apiLive, isAdmin, warehouses, issues, onNotify }: K4S
                 <th>Kode</th>
                 <th>Nama Gudang</th>
                 <th>Jenis</th>
-                <th>Stok FMA</th>
+                <th>Stok LMA</th>
                 <th>Snapshot Accurate</th>
                 <th>Selisih</th>
                 <th>Kapasitas</th>
