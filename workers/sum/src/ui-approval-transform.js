@@ -475,7 +475,7 @@ const sumStyles = `
 #pendingGrid .sum-compact-card .wo-actions .btn-edit{order:2;background:#f59e0b!important;color:#fff!important;width:36px;padding:0}
 #pendingGrid .sum-compact-card .wo-actions .btn-cancel-wo{order:3;background:#64748b!important;color:#fff!important;width:36px;padding:0}
 #pendingGrid .sum-compact-card .wo-actions .btn-reject{order:4;background:#ef4444!important;color:#fff!important;width:36px;padding:0}
-#pendingGrid .sum-compact-card .sum-expired-strip{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700}
+#pendingGrid .sum-compact-card .sum-expired-strip{grid-column:1/-1;grid-row:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700}
 #pendingGrid .sum-compact-card .sum-expired-strip .btn{background:#ef4444;color:#fff;padding:6px 12px;font-size:12px;border-radius:8px;white-space:nowrap;width:auto!important;margin:0!important}
 #pendingGrid .sum-compact-card:not(.sum-expanded)>.wo-section,#pendingGrid .sum-compact-card:not(.sum-expanded)>.override-log{display:none!important}
 #pendingGrid .sum-compact-card.sum-expanded{display:block;max-width:none}
@@ -502,8 +502,8 @@ const sumStyles = `
 .sum-bulk-log-item.fail{background:#fef2f2;border-color:#fecaca;color:#991b1b}
 .sum-bulk-btn-stop{background:#e2e8f0;color:#1e293b;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer}
 .sum-bulk-btn-done{background:#1e40af;color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:700;cursor:pointer}
-@media(max-width:1100px){#pendingGrid .sum-compact-card{grid-template-columns:minmax(165px,.9fr) minmax(0,2fr) auto}#pendingGrid .sum-compact-card .wo-actions{grid-column:1/-1}}
-@media(max-width:640px){.sum-approval-toolbar{justify-content:stretch;flex-direction:column}.sum-date-filter,.sum-approval-actions{width:100%}.sum-toolbar-button{flex:1}.sum-compact-row{grid-column:1/-1;grid-template-columns:1fr 1fr}.sum-detail-toggle{grid-column:1/-1}#pendingGrid .sum-compact-card{grid-template-columns:1fr 1fr;gap:9px;padding:11px}.sum-bulk-bar{align-items:flex-start;flex-direction:column}.sum-bulk-bar>div{width:100%}.sum-bulk-bar button{flex:1}}
+@media(max-width:1100px){#pendingGrid .sum-compact-card{grid-template-columns:minmax(165px,.9fr) minmax(0,2fr) auto}#pendingGrid .sum-compact-card .wo-actions{grid-column:1/-1;grid-row:auto}}
+@media(max-width:640px){.sum-approval-toolbar{justify-content:stretch;flex-direction:column}.sum-date-filter,.sum-approval-actions{width:100%}.sum-toolbar-button{flex:1}#pendingGrid .sum-compact-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px}#pendingGrid .sum-compact-card .wo-header{grid-column:auto;grid-row:auto;width:100%}#pendingGrid .sum-compact-card .sum-compact-row{grid-column:auto;grid-row:auto;grid-template-columns:1fr 1fr;gap:10px}#pendingGrid .sum-compact-card .sum-detail-toggle{grid-column:auto;grid-row:auto;width:100%;text-align:center}#pendingGrid .sum-compact-card .wo-actions{grid-column:auto;grid-row:auto;width:100%;justify-content:flex-end;flex-wrap:wrap}#pendingGrid .sum-compact-card .wo-actions .btn-approve{flex:1 1 auto!important}.sum-bulk-bar{align-items:flex-start;flex-direction:column}.sum-bulk-bar>div{width:100%}.sum-bulk-bar button{flex:1}}
 `;
 
 function replaceOnce(source, before, after, label) {
