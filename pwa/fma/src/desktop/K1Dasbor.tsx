@@ -250,7 +250,7 @@ export function K1Dasbor({
                       width={barW}
                       height={Math.max(outH, item.keluar > 0 ? 4 : 0)}
                       rx="3"
-                      fill={isHovered ? '#1F5696' : '#2F6DB3'}
+                      fill={isHovered ? '#0F294A' : '#1D4ED8'}
                       style={{ transition: 'all 160ms ease' }}
                     />
                     <rect
@@ -259,7 +259,7 @@ export function K1Dasbor({
                       width={barW}
                       height={Math.max(inH, item.masuk > 0 ? 4 : 0)}
                       rx="3"
-                      fill={isHovered ? '#926100' : '#B57A00'}
+                      fill={isHovered ? '#0369A1' : '#0284C7'}
                       style={{ transition: 'all 160ms ease' }}
                     />
                     {(dailySeries.length <= 14 || idx % 2 === 0 || isHovered) && (
@@ -269,7 +269,7 @@ export function K1Dasbor({
                         textAnchor="middle"
                         fontSize="10.5"
                         fontWeight={isHovered ? '800' : '700'}
-                        fill={isHovered ? '#1E2A30' : '#526068'}
+                        fill={isHovered ? '#0B1F3A' : '#52657D'}
                         style={{ transition: 'fill 140ms ease' }}
                       >
                         {item.label}
@@ -304,7 +304,7 @@ export function K1Dasbor({
                       : undefined,
                 }}
               >
-                <div style={{ fontWeight: 800, fontSize: 12, marginBottom: 4, color: '#F2B400' }}>
+                <div style={{ fontWeight: 800, fontSize: 12, marginBottom: 4, color: '#93C5FD' }}>
                   {formatDayFull(hoveredItem.day)}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 12 }}>
@@ -312,7 +312,7 @@ export function K1Dasbor({
                   <strong className="font-num">{formatRibuan(hoveredItem.keluar)} L</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 12 }}>
-                  <span style={{ color: '#FCD34D' }}>■ Masuk (RI)</span>
+                  <span style={{ color: '#7DD3FC' }}>■ Masuk (RI)</span>
                   <strong className="font-num">{formatRibuan(hoveredItem.masuk)} L</strong>
                 </div>
                 <div

@@ -727,7 +727,7 @@ export function L2IsiBbm({
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#2F6DB3',
+                  color: 'var(--fma-out)',
                   fontSize: 13,
                   fontWeight: 700,
                   padding: 0,

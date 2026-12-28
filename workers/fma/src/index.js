@@ -122,7 +122,7 @@ export function createWorkerHandler(deps = {}) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FMA API Docs — AbadiOps</title>
+    <title>LMA API Docs — AbadiOps</title>
   </head>
   <body>
     <script id="api-reference" data-url="/api/openapi.json"></script>

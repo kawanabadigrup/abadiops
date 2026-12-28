@@ -169,7 +169,9 @@ export async function handleAdminSettings(request, env, { supa }) {
       'detail_notes_template',
       'ia_number_prefix',
     ]) {
-      if (typeof body[key] === 'string') patch[key] = body[key].trim();
+      if (typeof body[key] === 'string') {
+        patch[key] = key === 'ia_number_prefix' ? body[key].trimStart() : body[key].trim();
+      }
     }
     if (body.hm_tolerance !== undefined) {
       const tol = Number(body.hm_tolerance);

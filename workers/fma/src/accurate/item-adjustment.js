@@ -32,14 +32,22 @@ export function renderTemplate(template, vars) {
 
 export function formatIaNumber(prefix, code) {
   const raw = String(prefix || '');
-  const trimmedStart = raw.trimStart();
-  if (!trimmedStart) {
+  const trimmed = raw.trim();
+  if (!trimmed) {
     return `LMA - ${code}`;
   }
-  if (/^LMA\b/i.test(trimmedStart)) {
-    return `${trimmedStart}${code}`;
+  if (/^LMA$/i.test(trimmed)) {
+    return `LMA - ${code}`;
   }
-  return `LMA - ${trimmedStart}${code}`;
+  if (/^LMA\s+-$/i.test(trimmed)) {
+    return `LMA - ${code}`;
+  }
+  if (/^LMA\b/i.test(trimmed)) {
+    const lead = raw.trimStart();
+    return `${lead}${code}`;
+  }
+  const lead = raw.trimStart();
+  return `LMA - ${lead}${code}`;
 }
 
 export function buildItemAdjustmentPayload(issue, settings) {

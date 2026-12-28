@@ -141,7 +141,7 @@ export function K2LaporanUnit({ units, warehouses, issues }: K2LaporanUnitProps)
                           width: `${pct}%`,
                           height: '100%',
                           borderRadius: 999,
-                          background: outOfRange ? '#DC2626' : isHovered ? '#1F5696' : '#2F6DB3',
+                          background: outOfRange ? '#DC2626' : isHovered ? '#0F294A' : '#1D4ED8',
                           transition: 'width 240ms ease, background-color 140ms ease',
                         }}
                       />

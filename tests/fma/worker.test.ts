@@ -6,6 +6,7 @@ import {
   buildItemAdjustmentPayload,
   computeNextRetry,
   formatHmRibuan,
+  formatIaNumber,
   formatWibDate,
   processIaQueue,
 } from '../../workers/fma/src/accurate/item-adjustment.js';
@@ -101,6 +102,13 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       { ia_number_prefix: 'BUPR-' }
     );
     expect(withCustomPrefix.number).toBe('LMA - BUPR-FMA-0000002');
+
+    expect(formatIaNumber('', 'FMA-0000001')).toBe('LMA - FMA-0000001');
+    expect(formatIaNumber('LMA', 'FMA-0000001')).toBe('LMA - FMA-0000001');
+    expect(formatIaNumber('LMA -', 'FMA-0000001')).toBe('LMA - FMA-0000001');
+    expect(formatIaNumber('LMA - ', 'FMA-0000001')).toBe('LMA - FMA-0000001');
+    expect(formatIaNumber('LMA-', 'FMA-0000001')).toBe('LMA-FMA-0000001');
+    expect(formatIaNumber('BUPR-', 'FMA-0000001')).toBe('LMA - BUPR-FMA-0000001');
   });
 
   it('mencegah IA dobel saat timeout jaringan lewat lookup item-adjustment/list.do', async () => {
@@ -642,12 +650,15 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     const updSettingsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/admin/settings', {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ item_no: 'BIO-SOLAR', sync_enabled: true, hm_tolerance: 2 }),
+      body: JSON.stringify({ item_no: 'BIO-SOLAR', sync_enabled: true, hm_tolerance: 2, ia_number_prefix: 'LMA - ' }),
     }), TEST_ENV);
     expect(updSettingsRes.status).toBe(200);
-    const updSettingsBody = (await updSettingsRes.json()) as { settings: { sync_enabled: boolean; hm_tolerance: number } };
+    const updSettingsBody = (await updSettingsRes.json()) as {
+      settings: { sync_enabled: boolean; hm_tolerance: number; ia_number_prefix: string };
+    };
     expect(updSettingsBody.settings.sync_enabled).toBe(true);
     expect(updSettingsBody.settings.hm_tolerance).toBe(2);
+    expect(updSettingsBody.settings.ia_number_prefix).toBe('LMA - ');
 
     const receiptsRes = await handler.fetch(new Request('https://fma.abadiops.com/api/receipts', { headers }), TEST_ENV);
     expect(receiptsRes.status).toBe(200);

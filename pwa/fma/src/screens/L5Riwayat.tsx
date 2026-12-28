@@ -183,7 +183,7 @@ export function L5Riwayat({ issues, isOnline, onSyncNow, onSelectIssue }: L5Riwa
               <span
                 className="font-num"
                 style={{
-                  background: active ? 'rgba(255,255,255,0.2)' : '#EDEFEA',
+                  background: active ? 'rgba(255,255,255,0.2)' : 'var(--fma-concrete)',
                   padding: '1px 7px',
                   borderRadius: 999,
                   fontSize: 12,

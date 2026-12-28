@@ -202,7 +202,7 @@ export function L9Approval({
                           checked={checked}
                           onChange={() => toggleItem(item)}
                           aria-label={`Pilih ${item.unitCode} untuk setujui massal`}
-                          style={{ width: 20, height: 20, accentColor: '#1E2A30', cursor: 'pointer' }}
+                          style={{ width: 20, height: 20, accentColor: '#0F294A', cursor: 'pointer' }}
                         />
                       </label>
                     ) : (

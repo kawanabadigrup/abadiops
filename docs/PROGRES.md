@@ -12,6 +12,28 @@ Formatnya:
 
 ---
 
+### 2026-12-28 · Raka (+ Antigravity) · bersama & fma — verifikasi, deploy, dan push perubahan lokal MAR UI & LMA
+- Berubah:
+  1. `bersama` (MAR UI): `workers/bersama/gas-web.js`, `workers/kmb/src/ui-projek.js`, `workers/kmb/web/Theme.js`, `tests/kmbUiProjek.test.ts`, `tests/sumUiApproval.test.ts`. Verifikasi: `node --check` 6/6 OK, `npm run typecheck` OK, vitest `kmbUiProjek.test.ts` (2/2) + `sumUiApproval.test.ts` (7/7) lulus.
+  2. `fma` (LMA): `pwa/fma/src/desktop/{K1Dasbor,K2LaporanUnit,K8PengaturanAccurate}.tsx`, `pwa/fma/src/screens/{L2IsiBbm,L5Riwayat,L9Approval}.tsx`, `pwa/fma/vite.config.ts`, `workers/fma/src/{accurate/item-adjustment.js,index.js,routes/admin-master.js}`, `tests/fma/worker.test.ts`. Verifikasi: `workers/fma` `npm test` 16/16 lulus, `pwa/fma` `tsc --noEmit` + `npm test` 22/22 + `vite build` lulus.
+  3. Deploy & verifikasi live `/api/sehat` HTTP 200 untuk kelima Worker:
+     - `abadiops-fma`: `b8ae2d11-6bd5-4476-acc1-98597ff32705`
+     - `abadiops-kmb`: `f5967deb-337f-4e38-a932-23bc0b340ff6`
+     - `abadiops-kmbbupr`: `0c591b5d-8690-456f-be52-d6e6458cf637`
+     - `abadiops-porject-kmb`: `27cde42c-c5c8-4836-b6e9-a84b7cda8cd9`
+     - `abadiops-sum`: `8d1f2a59-6275-4450-8e04-17510c923008`
+- Belum selesai / berikutnya: uji keluar solar end-to-end 1 transaksi lewat LMA → Accurate (`LMA - FMA-...` & penurunan stok `69.162 L`), dan penambahan departemen baru di Accurate Online oleh Dira sesuai format LMA.
+
+### 2026-12-23 · Raka (+ Antigravity) · kmb_projek — tambah unit XEVBB-42007 (Beiben 2549SZ) ke Config_Units
+- Berubah (via Pusat Admin resmi `POST https://abadiops.com/saklar/api/admin/config/simpan`, `skema: kmb_projek`, tanpa menyentuh Google Spreadsheet):
+  1. Tambah baris `30` di `Config_Units` (total baris data `28 → 29`): `" unit_id": "XEVBB-42007"`, `unit_name: "XEVBB42007"`, `unit_type: "BEIBEN"`, `unit_factor: 1` (number), `is_active: true`, `unit_model: "hauler"`, `brand: "BEIBEN"`, `type: "2549SZ"`, `odometer_type: ""`, `mtbf_eligible: true`, `unit_scope: "maintenance"`, `#REF!: ""`.
+  2. Catatan data SAP: kategori `Electrical Vehicle`, Serial Number `ND4250BBXJ7Z06BEV` (kolom Serial Number belum ada di `Config_Units`).
+  3. Verifikasi 3 lapis lulus:
+     - `cermin_baca` (`kmb_projek`, `Config_Units`): `29` baris, baris terakhir sesuai nilai & tipe data (`number`/`boolean`), `sinkron_at: 2026-12-23 13:52:19.59598+00`.
+     - `cermin_admin_log`: tercatat `id: 91`, `aksi: "tambah"`, `baris: 30`, `kunci: "XEVBB-42007"`, `oleh: "Raka (Antigravity)"`, `uang: true`.
+     - Live `POST https://kmbprojek.abadiops.com/api` (`pull_create_refs`): `result.refs.units` berisi `29` unit termasuk `{"unit_id":"XEVBB-42007","unit_name":"XEVBB42007","unit_type":"BEIBEN","unit_model":"hauler","unit_scope":["maintenance"],"unit_factor":1}`.
+- Belum selesai / berikutnya: perubahan `docs/PROGRES.md` belum di-commit/push (working tree `staging` masih memiliki perubahan lokal lain).
+
 ### 2026-12-23 · Raka (+ Antigravity) · fma & sum & bersama — tema/logo LMA, prefix LMA, perbaikan RI/stok, deploy 4 rumah MAR, & perbaikan UI mobile SUM
 - Berubah:
   1. `bersama` (paket 4 rumah): patch keempat `workers/*/gas/gas-kamar.js` lokal via `tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs`, pasang RPC `public.cermin_baca_payroll` di Supabase Gedung 1, dan deploy keempat Worker MAR produksi (`kmb` `77824053-42af-4e9c-8ab8-e390ab57df39`, `kmbbupr` `2ff34ebd-bb43-428b-91b5-2060fd220c88`, `kmbprojek` `6b4b4903-319e-4add-a8b9-3a3b4794561b`, `sum` `2492b216-c59d-4365-baa3-b3905ad8d602`) dengan `/api/sehat` HTTP 200.

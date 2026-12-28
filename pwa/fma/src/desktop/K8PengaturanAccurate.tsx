@@ -235,7 +235,7 @@ export function K8PengaturanAccurate({ apiLive, hasAccurate, onNotify, onDataImp
 
         {previewJson && (
           <div style={{ background: '#0F172A', color: '#E2E8F0', borderRadius: 12, padding: 14, overflowX: 'auto' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#F2B400', marginBottom: 8 }}>{previewJson.title}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#93C5FD', marginBottom: 8 }}>{previewJson.title}</div>
             <pre style={{ margin: 0, fontSize: 12, lineHeight: 1.45 }}>
               {JSON.stringify(previewJson.data, null, 2)}
             </pre>
