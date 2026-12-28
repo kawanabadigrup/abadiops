@@ -12,6 +12,17 @@ Formatnya:
 
 ---
 
+### 2026-12-28 · Raka (+ Antigravity) · bersama — tampilkan working hours per periode payroll di Monitoring Mekanik
+- Berubah:
+  1. Modul baru `workers/bersama/monitoring-jam.js`: menghitung Working Hours (`end_time - start_time`, fallback `actual_hours`) per WO (mengabaikan `cancelled`, `rejected`, `pending_mechanic_work`) untuk 6 periode payroll WIB sesuai `PAYROLL_CUTOFF_TANGGAL` rumah (`26` untuk `kmbprojek`, `16` untuk `kmb`/`kmbbupr`).
+  2. `workers/bersama/gas-rumah.js`: saat halaman web memuat `id="mechanicGrid"`, hitung ringkasan jam kerja dari runtime GAS (`hitungJamMonitoringDariGas`) dan sisipkan dropdown **Periode Payroll** + badge `⏱️ X jam (N WO)` di tiap kartu mekanik tanpa mengubah `gas-kamar.js`.
+  3. Unit test baru `tests/monitoringJam.test.ts` (4/4 lulus); `node --check` 2/2 OK; `tests/kmbUiProjek.test.ts` + `tests/sumUiApproval.test.ts` (9/9 lulus); dry-run & deploy keempat Worker MAR lulus (`/api/sehat` HTTP 200 semua):
+     - `abadiops-porject-kmb`: `c4793d91-6ab1-470c-9164-7365cd8fea83`
+     - `abadiops-kmb`: `a113c341-762c-44c4-a7a7-461e5daf1f55`
+     - `abadiops-kmbbupr`: `e09ab40f-7a46-4f85-a543-c116fb508c1f`
+     - `abadiops-sum`: `96a7b17b-6899-468d-95f4-21f6ac7bf698`
+- Belum selesai / berikutnya: verifikasi visual langsung di `kmbprojek.abadiops.com/web?page=mechanic` (pilih periode payroll dan cek angka jam di kartu mekanik).
+
 ### 2026-12-28 · Raka (+ Antigravity) · bersama & fma — verifikasi, deploy, dan push perubahan lokal MAR UI & LMA
 - Berubah:
   1. `bersama` (MAR UI): `workers/bersama/gas-web.js`, `workers/kmb/src/ui-projek.js`, `workers/kmb/web/Theme.js`, `tests/kmbUiProjek.test.ts`, `tests/sumUiApproval.test.ts`. Verifikasi: `node --check` 6/6 OK, `npm run typecheck` OK, vitest `kmbUiProjek.test.ts` (2/2) + `sumUiApproval.test.ts` (7/7) lulus.

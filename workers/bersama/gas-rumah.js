@@ -29,6 +29,7 @@ import { susunPerubahan } from './gas-simpan.js';
 import { skripGoogleScript, sisipkanKeHtml } from './gas-web.js';
 import { prosesApiLintasSite, ambilAksesLintas, panggilRumahLain } from './lintas-site-api.js';
 import { gabungHtmlApproval, sisipkanPemilihSiteWeb } from './lintas-site-web.js';
+import { hitungJamMonitoringDariGas, sisipkanJamMonitoringHtml } from './monitoring-jam.js';
 // Bundel GAS rumah (gas/gas-kamar.js milik Worker rumah) dipasang lewat buatWorkerRumah.
 let gasKamar, INFO_GAS, HTML_GAS;
 
@@ -399,7 +400,16 @@ async function tanganiWeb(request, env, url, ctx) {
   const h = await jalankanDanSimpan(env, p, url, `web:${pageReq}`, { jarang: sheetJarang(p, '') }, (G) => {
     const k = G.doGet(buatPermintaanGet(querySearch));
     if (!k || typeof k.getContent !== 'function') throw new Error('doGet tidak mengembalikan halaman');
-    return { isi: k.getContent(), judul: k.getTitle(), meta: k.getMetaTags(), favicon: k.getFaviconUrl() };
+    const isi = k.getContent();
+    let jamMonitoring = null;
+    if (isi && isi.indexOf('id="mechanicGrid"') !== -1) {
+      try {
+        jamMonitoring = hitungJamMonitoringDariGas(G);
+      } catch (_) {
+        jamMonitoring = null;
+      }
+    }
+    return { isi, judul: k.getTitle(), meta: k.getMetaTags(), favicon: k.getFaviconUrl(), jamMonitoring };
   });
   if (!h.ok) {
     const pesan = h.ramai ? 'Sistem sedang ramai. Muat ulang halaman sebentar lagi.' : `Halaman tidak bisa dibuka: ${h.alasan}`;
@@ -420,6 +430,9 @@ async function tanganiWeb(request, env, url, ctx) {
     skrip: skripGoogleScript(`${url.origin}/web/run`, labelSite, { activeSite: multiSite ? env.RUMAH : '' }),
     labelSite,
   });
+  if (v.jamMonitoring) {
+    html = sisipkanJamMonitoringHtml(html, v.jamMonitoring);
+  }
   const gasUrlRumah = String(env.GAS_URL || p.gas_url || '').trim();
   if (gasUrlRumah) html = html.split(gasUrlRumah).join(`${url.origin}/web`);
   const valid = v.isi && v.isi.indexOf('Masuk dengan Token') === -1;
