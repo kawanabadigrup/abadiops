@@ -57,6 +57,7 @@ function getThemeCSS() {
 
   /* ---- Cards (radius 16, shadow lembut, hover naik) ---- */
   '.card,.stat-card,.form-container,.wo-card{background:var(--card)!important;border:1px solid var(--border)!important;border-radius:var(--radius)!important;box-shadow:var(--shadow)!important;}' +
+  '.wo-card.approved-wo{border-left:4px solid #10b981!important;}.wo-card.incident-wo{border-left:4px solid #ef4444!important;}.wo-card.active-wo{border-left:4px solid #9ca3af!important;}' +
   '.card:hover,.stat-card:hover,.wo-card:hover{box-shadow:var(--shadow-hover)!important;}' +
   '.wo-block:hover,.mechanic-card:hover,.mon-card:hover{border-color:var(--primary)!important;box-shadow:var(--shadow-hover)!important;}' +
 

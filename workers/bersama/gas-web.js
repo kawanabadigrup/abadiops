@@ -123,6 +123,28 @@ export function skripGoogleScript(urlRun, labelSite = '', opsi = {}) {
 
 function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
+const CSS_RESPONSIF_WEB = `<style id="abadi-approval-responsive">
+.wo-grid{grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}
+.wo-card{min-width:0;width:100%;overflow-wrap:anywhere}
+.wo-card.approved-wo{border-left:4px solid #10b981!important}
+.wo-card.incident-wo{border-left:4px solid #ef4444!important}
+.wo-card.active-wo{border-left:4px solid #9ca3af!important}
+.wo-header{flex-wrap:wrap;gap:0.5rem}
+.wo-number{min-width:0;overflow-wrap:anywhere}
+.wo-header-right{flex-shrink:0}
+.wo-detail-row .detail-value{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.points-highlight{flex-wrap:wrap;gap:0.5rem}
+.team-names-list{overflow-wrap:anywhere}
+@media(max-width:768px){
+  .nav-menu,.sub-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;padding-bottom:4px;width:100%}
+  .nav-link,.sub-nav-tab{white-space:nowrap;flex-shrink:0}
+  .wo-grid{grid-template-columns:1fr!important;gap:1rem}
+  .wo-card{padding:1rem;max-width:none}
+  .wo-number{font-size:1rem}
+  .wo-detail-row{font-size:0.84rem}
+}
+</style>`;
+
 // Sisipkan judul, meta, ikon, dan google.script ke awal <head> (atau awal dokumen bila tanpa <head>), seperti
 // halaman luar yang dibuat GAS dari setTitle/addMetaTag/setFaviconUrl.
 export function sisipkanKeHtml(html, { judul = '', meta = [], favicon = '', skrip = '', labelSite = '' } = {}) {
@@ -141,8 +163,25 @@ export function sisipkanKeHtml(html, { judul = '', meta = [], favicon = '', skri
     skrip,
   ].filter(Boolean).join('\n');
   const m = /<head[^>]*>/i.exec(konten);
-  if (m) return konten.slice(0, m.index + m[0].length) + '\n' + kepala + '\n' + konten.slice(m.index + m[0].length);
-  const d = /<!doctype[^>]*>/i.exec(konten);
-  if (d) return konten.slice(0, d.index + d[0].length) + '\n' + kepala + '\n' + konten.slice(d.index + d[0].length);
-  return kepala + '\n' + konten;
+  if (m) {
+    konten = konten.slice(0, m.index + m[0].length) + '\n' + kepala + '\n' + konten.slice(m.index + m[0].length);
+  } else {
+    const d = /<!doctype[^>]*>/i.exec(konten);
+    if (d) konten = konten.slice(0, d.index + d[0].length) + '\n' + kepala + '\n' + konten.slice(d.index + d[0].length);
+    else konten = kepala + '\n' + konten;
+  }
+  if (!konten.includes('id="abadi-approval-responsive"')) {
+    const hEnd = /<\/head>/i.exec(konten);
+    if (hEnd) {
+      konten = konten.slice(0, hEnd.index) + '\n' + CSS_RESPONSIF_WEB + '\n' + konten.slice(hEnd.index);
+    } else {
+      const bEnd = /<\/body>/i.exec(konten);
+      if (bEnd) {
+        konten = konten.slice(0, bEnd.index) + '\n' + CSS_RESPONSIF_WEB + '\n' + konten.slice(bEnd.index);
+      } else {
+        konten = konten + '\n' + CSS_RESPONSIF_WEB;
+      }
+    }
+  }
+  return konten;
 }

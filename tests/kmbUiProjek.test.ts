@@ -184,5 +184,7 @@ describe('KMB V2 Web UI: parity KMB Projek + Bulk Approve + fitur KMB V2', () =>
     expect(html).toContain('--primary:#4F633F');
     expect(html).toContain('WO Approval');
     expect(html).toContain('startBulkApproveProcess');
+    expect(html).toContain('.wo-card.approved-wo{border-left:4px solid #10b981!important;}');
+    expect(html).toContain('id="abadi-approval-responsive"');
   });
 });

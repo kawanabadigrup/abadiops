@@ -2,6 +2,7 @@ import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buatLayanan } from '../workers/bersama/gas-layanan.js';
+import { sisipkanKeHtml } from '../workers/bersama/gas-web.js';
 import { bundelSumApproval } from '../workers/sum/src/index.js';
 import { SUM_BULK_SCRIPT } from '../workers/sum/src/ui-approval-transform.js';
 
@@ -365,5 +366,71 @@ describe('SUM Approval compact UI and bulk queue', () => {
 
     browser.eval('sumStopBulkApproval(true)');
     expect(browser.eval('sumBulkApprovalRunning')).toBe(false);
+  });
+
+  it('injects responsive WO Approved CSS across web houses via sisipkanKeHtml', () => {
+    const layanan = (buatLayanan as any)({
+      zonaSkrip: 'Asia/Makassar',
+      html: bundelSumApproval.HTML,
+      sheets: {
+        ApiTokens: {
+          headers: ['token', 'email', 'active', 'created_at', 'mechanic_id'],
+          tanggal: [false, false, false, true, false],
+          rows: [['token-uji', 'supt@sum.test', true, '2026-12-01T00:00:00Z', 'SUPT-UJI']],
+        },
+        Config_Mechanics: {
+          headers: ['mechanic_id', 'mechanic_name', 'email', 'role', 'section', 'active'],
+          tanggal: [false, false, false, false, false, false],
+          rows: [['SUPT-UJI', 'Supt Uji', 'supt@sum.test', 'superintendent', '', true]],
+        },
+      },
+    });
+    const gas = bundelSumApproval.gasKamar(layanan);
+    gas.doGet!({ parameter: { page: 'approvals', view: 'approved', token: 'token-uji' } });
+
+    const template = layanan.HtmlService.createTemplateFromFile('Approval');
+    template.user = {
+      email: 'supt@sum.test',
+      mechanic_id: 'SUPT-UJI',
+      mechanic_name: 'Supt Uji',
+      role: 'superintendent',
+    };
+    template.currentView = 'approved';
+    template.pendingTotal = 0;
+    template.pendingDipotong = false;
+    template.batasKartu = 100;
+    template.pendingCount = 0;
+    template.token = 'token-uji';
+    template.baseUrl = 'https://sum.abadiops.com/web';
+    template.allMechanics = [];
+    template.activeWos = [];
+    template.pendingApprovals = [];
+    template.pendingTransfers = [];
+    template.rejectedWos = [];
+    template.approvedWos = [{
+      id: 'wo-app-1',
+      wo_number: 'WO-20261228-VERY-LONG-001',
+      safety_incident: false,
+      final_points: 10,
+      final_idr: 25000,
+      component_name: 'Perbaikan Komponen Panjang',
+      work_condition: 'normal',
+      actual_hours: 1.5,
+      hour_meter: 1200,
+      kilometers: null,
+      part_type: 'baru',
+      location: 'field',
+      team_names: ['Mekanik Satu', 'Mekanik Dua'],
+      created_at_str: '28 Dec 2026 09:00',
+    }];
+
+    const rawHtml = template.evaluate().getContent();
+    const html = sisipkanKeHtml(rawHtml);
+    expect(html).toContain('id="approvedGrid"');
+    expect(html).toContain('class="wo-card approved-wo"');
+    expect(html).toContain('id="abadi-approval-responsive"');
+    expect(html).toContain('.wo-card.approved-wo{border-left:4px solid #10b981!important}');
+    expect(html).toContain('minmax(min(420px,100%),1fr)');
+    expect(html).toContain('overflow-wrap:anywhere');
   });
 });
