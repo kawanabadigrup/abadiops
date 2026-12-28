@@ -12,6 +12,17 @@ Formatnya:
 
 ---
 
+### 2026-12-28 · Raka (+ Antigravity) · bersama — sembunyikan menu Teknis, Koreksi HM, dan Koreksi KM di MAR Web
+- Berubah:
+  1. `workers/bersama/gas-web.js`: tambahkan aturan CSS di `CSS_RESPONSIF_WEB` untuk menyembunyikan tautan navigasi `.nav-menu` ke `?page=teknis`, `?page=hm`, dan `?page=km` (reversible, tanpa menghapus route backend atau menyunting `gas-kamar.js`).
+  2. Verifikasi: `node --check workers/bersama/gas-web.js` OK, vitest `tests/kmbUiProjek.test.ts` (2/2) + `tests/sumUiApproval.test.ts` (7/7) lulus.
+  3. Deploy keempat Worker MAR & cek `/api/sehat` HTTP 200 semua:
+     - `abadiops-porject-kmb`: `c4c55acd-7d6b-4d4d-8a07-b9fb090e1380`
+     - `abadiops-kmb`: `fe1371d5-72e6-4ecc-853e-f963e69b3751`
+     - `abadiops-kmbbupr`: `ca9dbb69-895c-452f-af1c-8a267eb29fe7`
+     - `abadiops-sum`: `85bb253b-28b0-462a-8623-1739d4df6088`
+- Belum selesai / berikutnya: verifikasi visual menu navigasi MAR Web (`Teknis`, `Koreksi HM`, `Koreksi KM` sudah tersembunyi).
+
 ### 2026-12-28 · Raka (+ Antigravity) · bersama — tampilkan working hours per periode payroll di Monitoring Mekanik
 - Berubah:
   1. Modul baru `workers/bersama/monitoring-jam.js`: menghitung Working Hours (`end_time - start_time`, fallback `actual_hours`) per WO (mengabaikan `cancelled`, `rejected`, `pending_mechanic_work`) untuk 6 periode payroll WIB sesuai `PAYROLL_CUTOFF_TANGGAL` rumah (`26` untuk `kmbprojek`, `16` untuk `kmb`/`kmbbupr`).

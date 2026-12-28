@@ -124,6 +124,7 @@ export function skripGoogleScript(urlRun, labelSite = '', opsi = {}) {
 function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 const CSS_RESPONSIF_WEB = `<style id="abadi-approval-responsive">
+.nav-menu a[href*="?page=teknis"],.nav-menu a[href*="&page=teknis"],.nav-menu a[href*="?page=hm"],.nav-menu a[href*="&page=hm"],.nav-menu a[href*="?page=km"],.nav-menu a[href*="&page=km"]{display:none!important}
 .wo-grid{grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}
 .wo-card{min-width:0;width:100%;overflow-wrap:anywhere}
 .wo-card.approved-wo{border-left:4px solid #10b981!important}
