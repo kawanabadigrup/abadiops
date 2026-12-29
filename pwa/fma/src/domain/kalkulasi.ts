@@ -1,3 +1,11 @@
+/**
+ * Aturan bisnis kalkulasi lapangan LMA (dipakai bersama layar Mobile L2/L3/L10 & Desktop):
+ * - HM memakai input digit belakang agar cepat diketik fuelman di lapangan
+ *   (contoh: HM terakhir 12.358 + ketik "65" -> 12.365; ketik lebih panjang -> dibaca penuh).
+ * - L/jam dan 8 peringatan anomali (HM mundur, lonjakan HM melebihi jam berlalu + toleransi,
+ *   liter > kapasitas tangki, konsumsi di luar batas wajar unit, dll.) dihitung dari sini
+ *   dan divalidasi ulang di sisi server (db/fma/003_trigger_dan_kalkulasi.sql).
+ */
 import type { FuelWarning, HeavyUnit } from '../types/fma';
 import { DEFAULT_HM_TOLERANCE } from '../data/dummy';
 

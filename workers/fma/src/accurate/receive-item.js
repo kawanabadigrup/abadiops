@@ -1,5 +1,14 @@
 /**
  * Tarik Receive Item (penerimaan solar) dari Accurate Online & rekonsiliasi 35 hari (02.15 WIB).
+ *
+ * KONTEKS PROSES BISNIS (HANDOVER):
+ * - PENTING: filter.lastUpdate di API Accurate mengharapkan format WIB "dd/MM/yyyy HH:mm:ss",
+ *   BUKAN ISO UTC ("2026-...Z"). Karena itu cursor selalu lewat formatWibDateTime().
+ * - Status RI dari Accurate Online bernilai bahasa Indonesia ("DITERIMA", "DIFAKTUR", dll.),
+ *   bukan hanya "APPROVED"/"DISETUJUI". Pastikan fma.warehouse_current_stock ikut mengenali
+ *   status tersebut (lihat db/fma/003_trigger_dan_kalkulasi.sql).
+ * - Penambahan solar lewat Purchase Invoice langsung atau ADJUSTMENT_IN tidak muncul di RI,
+ *   tetapi tetap tercermin pada snapshot stok (/item/get-stock.do).
  */
 
 import { formatWibDate } from './item-adjustment.js';

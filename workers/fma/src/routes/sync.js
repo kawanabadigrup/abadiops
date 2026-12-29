@@ -1,3 +1,7 @@
+// Endpoint sinkron manual dari UI (K4 & K8), khusus peran pengawas_fuel & admin.
+// CATATAN BISNIS: saat mode === 'ri' (tombol "Tarik RI Sekarang" di K4), snapshot stok
+// ikut diperbarui dalam satu panggilan agar kolom "Snapshot Accurate" langsung cocok
+// dengan "Stok LMA" tanpa harus menunggu jadwal cron 15 menit.
 import { requireRole } from '../auth.js';
 import { processIaQueue } from '../accurate/item-adjustment.js';
 import { syncReceiveItems } from '../accurate/receive-item.js';

@@ -1,3 +1,34 @@
+/**
+ * ============================================================================
+ * KONTEKS HANDOVER — LMA (Logistic & Management App, fma.abadiops.com)
+ * ============================================================================
+ * Arsitektur end-to-end:
+ *   PWA Offline-first (pwa/fma/dist) -> Cloudflare Worker (abadiops-fma)
+ *     -> Supabase Gedung 1 (schema `fma`)
+ *     -> Accurate Online API (host iris.accurate.id, database BUPR)
+ *
+ * Jadwal cron otomatis (UTC+0, konversi WIB = UTC+7 di getWibClock):
+ *   - Tiap 1 menit  : kirim antrean Item Adjustment (ADJUSTMENT_OUT) ke Accurate
+ *   - Tiap 5 menit  : tarik Receive Item (RI / solar masuk) dari Accurate
+ *   - Tiap 15 menit : tarik snapshot stok solar per gudang (/item/get-stock.do)
+ *   - 02:15 WIB     : rekonsiliasi RI 35 hari ke belakang
+ *
+ * Secrets & Env (JANGAN pernah tulis nilainya di repo):
+ *   - SUPABASE_URL, SUPABASE_SECRET_KEY
+ *   - ACCURATE_API_TOKEN, ACCURATE_API_SECRET
+ *
+ * Build & Deploy:
+ *   1. cd pwa/fma && npm run build
+ *   2. cd workers/fma && npx wrangler deploy
+ *
+ * File inti terkait:
+ *   - workers/fma/src/accurate/item-adjustment.js  (kirim IA keluar, prefix "LMA - ")
+ *   - workers/fma/src/accurate/receive-item.js     (tarik RI masuk, cursor WIB)
+ *   - workers/fma/src/accurate/import-readonly.js  (impor awal read-only & klasifikasi unit)
+ *   - workers/fma/src/routes/sync.js               (trigger manual sync RI/IA/stok)
+ *   - db/fma/001..003_*.sql                        (tabel, RLS, kalkulasi stok & anomali)
+ * ============================================================================
+ */
 import { createSupabaseClient } from './supabase.js';
 import { createAccurateClient } from './accurate/client.js';
 import { processIaQueue } from './accurate/item-adjustment.js';

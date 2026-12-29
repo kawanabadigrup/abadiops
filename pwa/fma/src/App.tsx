@@ -1,3 +1,22 @@
+/**
+ * ============================================================================
+ * KONTEKS HANDOVER — Frontend PWA LMA (Logistic & Management App)
+ * ============================================================================
+ * Alur kerja aplikasi (offline-first):
+ *   1. Data lapangan dicatat ke IndexedDB outbox (src/db/fmaDb.ts) lebih dulu
+ *      agar tetap bisa disimpan saat tidak ada sinyal di site.
+ *   2. Saat online, antrean dikirim ke Worker API (src/api/fmaApi.ts -> /api/*).
+ *   3. Saat memuat ulang halaman, cache lokal dipakai sebagai tampilan awal
+ *      bersamaan dengan skeleton loading sampai data live selesai ditarik.
+ *
+ * Pemilihan tampilan otomatis per perangkat (useDeviceMode.ts):
+ *   - Layar < 960px  : Mode Lapangan / HP (layar L1–L11)
+ *   - Layar >= 960px : Mode Kantor / Desktop (src/desktop/K1–K8), bisa override manual
+ *
+ * 5 peran pengguna: fuelman, pengawas_produksi, pengawas_hrga, pengawas_fuel (L1), admin (L2).
+ * Tema visual mengikuti logo LMA: Deep Navy (#0F294A / #0B1F3A) + Ice White (#F4F7FA).
+ * ============================================================================
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, CheckCircle2, ClipboardCheck, Fuel, History, LayoutDashboard, Monitor, Settings, X } from 'lucide-react';
 import {

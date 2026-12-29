@@ -20,6 +20,16 @@
  * Pemakaian di Worker rumah:  import * as bundel from '../gas/gas-kamar.js';
  *                             export default buatWorkerRumah(bundel);
  * Penjelasan lengkap: workers/kmbbupr/README.md.
+ *
+ * CATATAN HANDOVER (2026-12):
+ * - File ini dipakai bersama oleh 4 rumah MAR: kmb (cut-off 16), kmbbupr (cut-off 16),
+ *   kmbprojek (cut-off 26), dan sum. Perubahan di workers/bersama/ WAJIB di-deploy ke
+ *   keempat Worker agar perilaku antar rumah tetap seragam.
+ * - workers/<rumah>/gas/gas-kamar.js TIDAK di-commit ke Git (berasal dari bundel GAS).
+ *   Tambalan lokal paket 4 rumah diterapkan via: node tambalan/2026-12-21-paket-4rumah/pasang-gas.mjs
+ * - Export payroll memakai RPC public.cermin_baca_payroll (hemat memori Worker).
+ * - Halaman Monitoring Mekanik (id="mechanicGrid") diperkaya working hours per periode
+ *   payroll oleh ./monitoring-jam.js tanpa memodifikasi gas-kamar.js.
  */
 import PROFIL_RUMAH from './profil-rumah.js';
 import { buatLayanan, buatPermintaanPost, buatPermintaanGet, hasilRun, dataDariCermin } from './gas-layanan.js';

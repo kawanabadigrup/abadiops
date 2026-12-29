@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · bersama & fma — komentar struktur & konteks proses bisnis handover
+- Berubah (hanya komentar, 0 perubahan logika runtime, tanpa file `.md` baru, tanpa rahasia/token):
+  1. LMA backend: `workers/fma/src/index.js`, `workers/fma/src/accurate/{item-adjustment,receive-item,import-readonly}.js`, `workers/fma/src/routes/sync.js`.
+  2. LMA frontend & DB: `pwa/fma/src/App.tsx`, `pwa/fma/src/domain/kalkulasi.ts`, `db/fma/003_trigger_dan_kalkulasi.sql`.
+  3. MAR bersama & pintu: `workers/bersama/{gas-rumah,gas-web,monitoring-jam}.js`, `workers/pintu/src/index.js`.
+- Verifikasi: `node --check` 9/9 OK; `workers/fma` 16/16 lulus; `pwa/fma` `tsc --noEmit` + 22/22 lulus; `kmbUiProjek` + `sumUiApproval` 9/9 lulus; `monitoringJam` 4/4 lulus. Tidak perlu deploy ulang Worker karena hanya komentar.
+
 ### 2026-12-28 · Raka (+ Antigravity) · bersama — sembunyikan menu Teknis, Koreksi HM, dan Koreksi KM di MAR Web
 - Berubah:
   1. `workers/bersama/gas-web.js`: tambahkan aturan CSS di `CSS_RESPONSIF_WEB` untuk menyembunyikan tautan navigasi `.nav-menu` ke `?page=teknis`, `?page=hm`, dan `?page=km` (reversible, tanpa menghapus route backend atau menyunting `gas-kamar.js`).

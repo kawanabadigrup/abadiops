@@ -19,6 +19,10 @@ END;
 $$;
 
 -- Hitung stok sumber BBM saat ini (opening_balance + approved RI - active issues)
+-- CATATAN BISNIS (HANDOVER):
+-- - Batas tanggal memakai WIB ('Asia/Jakarta') agar selaras dengan tanggal dokumen Accurate.
+-- - Accurate Online mengembalikan status RI berbahasa Indonesia ('DITERIMA', 'DIFAKTUR'),
+--   jadi semua padanan status aktif harus masuk daftar IN (...) di bawah.
 CREATE OR REPLACE FUNCTION fma.warehouse_current_stock(p_warehouse_id uuid)
 RETURNS numeric
 LANGUAGE sql

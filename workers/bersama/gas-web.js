@@ -1,6 +1,12 @@
 // Halaman web GAS asli yang disajikan Worker (MAR Web): pengganti pustaka google.script di peramban, dan
 // penyisipannya ke HTML hasil doGet. Di GAS, halaman berjalan di iframe Google yang sudah membawa google.script;
 // di sini halaman disajikan langsung, jadi google.script disisipkan sebelum skrip halaman mana pun.
+//
+// KONTEKS HANDOVER:
+// - Propagasi token menjaga agar klik menu /web?page=... tidak melempar pengguna kembali ke layar login.
+// - CSS_RESPONSIF_WEB menyatukan perbaikan responsif kartu approval/approved di HP untuk semua rumah MAR.
+// - Menu navigasi "Teknis" (?page=teknis), "Koreksi HM" (?page=hm), dan "Koreksi KM" (?page=km) sengaja
+//   disembunyikan lewat CSS (bukan dihapus route backend-nya) agar mudah diaktifkan kembali bila dibutuhkan.
 
 // google.script.run.withSuccessHandler(f).withFailureHandler(g).withUserObject(o).namaFungsi(...args)
 // dikirim ke POST <urlRun> sebagai {fn, args}; jawabannya {ok, hasil} atau {ok: false, error}.

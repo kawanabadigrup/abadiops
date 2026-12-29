@@ -1,6 +1,15 @@
 // Perhitungan & penyisipan Working Hours (start_time - end_time per WO) per periode payroll
 // pada kartu mekanik di halaman Monitoring Mekanik (kmbprojek, kmb, kmbbupr).
 // Modul terpisah agar tidak perlu menyunting gas-kamar.js (gitignored).
+//
+// KONTEKS PROSES BISNIS (HANDOVER):
+// - Durasi kerja dihitung dari end_time - start_time tiap WO; fallback ke actual_hours
+//   hanya bila salah satu timestamp kosong/tidak valid.
+// - WO berstatus cancelled, rejected, dan pending_mechanic_work dikecualikan agar tidak
+//   menggelembungkan total jam kerja mekanik.
+// - Periode payroll dihitung eksplisit dalam WIB (UTC+7) mengikuti PAYROLL_CUTOFF_TANGGAL
+//   tiap rumah (kmbprojek = 26, kmb/kmbbupr = 16). WO approved mengacu superintendent_approved_at;
+//   WO pending approval mengacu end_time/submitted_at/start_time.
 
 const BLN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
 const WIB_OFFSET_MS = 7 * 3600 * 1000;

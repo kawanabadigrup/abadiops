@@ -13,6 +13,13 @@
  * - GET  /api/saklar/status             -> Endpoint publik/antar-worker untuk cek posisi saklar
  *
  * Durable Object: SaklarDO (HANYA untuk saklar & riwayatnya; tidak diperluas untuk data user).
+ *
+ * CATATAN HANDOVER:
+ * - Pintu TIDAK pernah menyimpan daftar token di kode; pengenalan rumah dilakukan lewat
+ *   pemeriksaan langsung ke masing-masing rumah (Supabase/GAS).
+ * - Sesi login terakhir disimpan di localStorage browser (workers/pintu/public/index.html)
+ *   agar pengguna tidak perlu mengetik ulang token setiap kali membuka abadiops.com.
+ * - Deploy pintu dilakukan manual dari folder workers/pintu/ (npx wrangler deploy).
  */
 
 import { SaklarDO } from './saklar-do.js';

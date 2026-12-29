@@ -1,6 +1,20 @@
 /**
  * Tarik data historis & referensi dari Accurate Online secara READ-ONLY (GET saja).
  * Tidak pernah mengirim / mengubah data di Accurate.
+ *
+ * KONTEKS PROSES BISNIS (HANDOVER):
+ * - Kenapa tidak semua departemen Accurate (61) dijadikan unit?
+ *   Karena banyak departemen non-unit/kantor. Impor ini menyaring dari histori
+ *   Item Adjustment solar (item_no="100001", ADJUSTMENT_OUT, qty>0, bukan
+ *   "paket fuel dispensing") sehingga hanya unit yang benar-benar mengisi solar
+ *   (26 unit aktif) yang masuk ke tabel fma.units.
+ * - Nama asli departemen Accurate disimpan utuh di kolom `accurate_dept` agar
+ *   pengiriman balik IA tetap cocok 100%; kolom `code` dirapikan untuk tampilan lapangan.
+ * - Format penamaan departemen baru di Accurate agar otomatis terklasifikasi inferUnitFromDept():
+ *   EXCAVATOR-<KODE> / EXC... -> EXCA | BDZ... / DZ... / DOZER -> DOZER
+ *   DT_<KODE> / DT-<KODE>     -> DT   | TL_ / LV_ / ELF / BUS -> SUPPORT
+ * - Kapasitas tangki & min/max L/jam dari sini hanyalah nilai default awal; angka resmi
+ *   pabrikan/engineering disesuaikan Admin lewat menu K5 (Master Unit).
  */
 
 import { parseWibDateToIso, syncReceiveItems } from './receive-item.js';

@@ -1,6 +1,17 @@
 /**
  * Pengiriman Item Adjustment pengurang (ADJUSTMENT_OUT) ke Accurate Online,
  * termasuk format WIB dd/mm/yyyy, anti-dobel saat timeout, & backoff retry.
+ *
+ * KONTEKS PROSES BISNIS (HANDOVER):
+ * - Semua tanggal wajib dihitung dalam WIB (UTC+7) karena Worker berjalan di UTC.
+ * - Nomor dokumen IA Accurate WAJIB diawali "LMA - " (dijaga oleh formatIaNumber())
+ *   agar transaksi asal aplikasi LMA mudah dilacak & dibedakan dari input manual Accurate.
+ * - Parameter akuntansi default di DB (fma.app_settings) untuk BUPR:
+ *   item_no="100001" (Fuel site, satuan PCS di Accurate artinya Liter),
+ *   adjustment_account_no="520001" (Fuel), project_no="BUPR".
+ * - Rate limit Accurate dijaga jeda serial 140ms di client.js.
+ * - Bila timeout, worker mencari dulu apakah IA sudah sempat terbentuk (anti-dobel),
+ *   lalu menerapkan backoff retry 5x (5, 15, 60, 180, 360 menit) sebelum butuh retry manual di K3.
  */
 
 const BACKOFF_MINUTES = [5, 15, 60, 180, 360];
