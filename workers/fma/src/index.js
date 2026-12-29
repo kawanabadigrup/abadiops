@@ -8,9 +8,8 @@
  *     -> Accurate Online API (host iris.accurate.id, database BUPR)
  *
  * Jadwal cron otomatis (UTC+0, konversi WIB = UTC+7 di getWibClock):
- *   - Tiap 1 menit  : kirim antrean Item Adjustment (ADJUSTMENT_OUT) ke Accurate
- *   - Tiap 5 menit  : tarik Receive Item (RI / solar masuk) dari Accurate
- *   - Tiap 15 menit : tarik snapshot stok solar per gudang (/item/get-stock.do)
+ *   - Tiap 1 menit  : kirim antrean Item Adjustment (ADJUSTMENT_OUT), tarik RI, & snapshot stok
+ *   - Tiap 5 menit  : tarik daftar Purchase Order (PO) khusus solar
  *   - 02:15 WIB     : rekonsiliasi RI 35 hari ke belakang
  *
  * Secrets & Env (JANGAN pernah tulis nilainya di repo):
@@ -33,6 +32,7 @@ import { createSupabaseClient } from './supabase.js';
 import { createAccurateClient } from './accurate/client.js';
 import { processIaQueue } from './accurate/item-adjustment.js';
 import { reconcileRecentReceipts, syncReceiveItems } from './accurate/receive-item.js';
+import { syncSolarPurchaseOrders } from './accurate/purchase-order.js';
 import { syncStockSnapshots } from './accurate/stock-refs.js';
 import { handleSyncRun } from './routes/sync.js';
 import {
@@ -95,19 +95,20 @@ export async function runScheduledTasks(env, { scheduledTime = Date.now(), deps 
   const syncState = ctx?.sync_state || {};
   const { hour, minute } = getWibClock(scheduledTime);
 
-  const summary = { hour, minute, ia: null, ri: null, stock: null, reconcile: null };
+  const summary = { hour, minute, ia: null, ri: null, stock: null, po: null, reconcile: null };
 
-  // Tiap 1 menit: kirim antrean Item Adjustment
+  // Tiap 1 menit: kirim antrean Item Adjustment, tarik Receive Item, & snapshot stok per gudang
   summary.ia = await processIaQueue({ supa, accurate, settings });
+  summary.ri = await syncReceiveItems({ supa, accurate, settings, syncState });
+  summary.stock = await syncStockSnapshots({ supa, accurate, settings });
 
-  // Tiap 5 menit: tarik Receive Item
+  // Tiap 5 menit: tarik daftar PO khusus solar (non-fatal agar tidak mengganggu IA/RI/stok)
   if (minute % 5 === 0) {
-    summary.ri = await syncReceiveItems({ supa, accurate, settings, syncState });
-  }
-
-  // Tiap 15 menit: snapshot stok per gudang
-  if (minute % 15 === 0) {
-    summary.stock = await syncStockSnapshots({ supa, accurate, settings });
+    try {
+      summary.po = await syncSolarPurchaseOrders({ supa, accurate, settings, pageSize: 20 });
+    } catch {
+      summary.po = { error: true };
+    }
   }
 
   // Pukul 02.15 WIB: rekonsiliasi RI 35 hari & bersih log > 90 hari

@@ -12,6 +12,11 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — percepat cron RI & snapshot stok ke 1 menit + cron PO solar 5 menit
+- Berubah:
+  1. `workers/fma/src/index.js`: jalankan `processIaQueue`, `syncReceiveItems`, dan `syncStockSnapshots` tiap **1 menit**, serta tambahkan `syncSolarPurchaseOrders` (`pageSize: 20`, non-fatal) tiap **5 menit**. Rekonsiliasi RI 35 hari tetap pukul **02:15 WIB**.
+- Verifikasi: `node --check workers/fma/src/index.js` OK, `npm --prefix workers/fma test` 17/17 lulus.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — hapus tombol `+ Buat PO Solar` di halaman PO & Receive
 - Berubah:
   1. `pwa/fma/src/desktop/K4bReceivePo.tsx`: hapus tombol `+ Buat PO Solar`, modal buat PO, dan state/prop terkait (`isAdmin`, `vendors`).
