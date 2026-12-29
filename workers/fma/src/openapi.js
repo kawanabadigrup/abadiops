@@ -7,7 +7,7 @@ export const FMA_OPENAPI_SPEC = {
       'REST API resmi Cloudflare Worker `abadiops-fma` (site BUPR). Seluruh transaksi harian diteruskan dengan Bearer JWT pengguna ke Supabase schema `fma` sehingga RLS & `auth.uid()` tetap ditegakkan secara native, sedangkan integrasi Accurate Online dan manajemen akun dijalankan dengan `service_role`.',
   },
   servers: [
-    { url: 'https://fma.abadiops.com', description: 'Production (Cloudflare Workers)' },
+    { url: 'https://lma.abadiops.com', description: 'Production (Cloudflare Workers)' },
     { url: 'http://localhost:8787', description: 'Local Wrangler Dev' },
   ],
   tags: [

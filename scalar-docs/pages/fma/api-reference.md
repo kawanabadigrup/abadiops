@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum REST API resmi Cloudflare Worker **`abadiops-fma`** (Site **BUPR**).
 
-- **Live OpenAPI 3.1 JSON:** `https://fma.abadiops.com/api/openapi.json`
+- **Live OpenAPI 3.1 JSON:** `https://lma.abadiops.com/api/openapi.json`
 - **File OpenAPI di repo:** `scalar-docs/openapi/fma.openapi.json`
 - **Sumber spesifikasi:** `workers/fma/src/openapi.js`
 
@@ -71,12 +71,12 @@ Dokumen ini merangkum REST API resmi Cloudflare Worker **`abadiops-fma`** (Site 
 
 ```bash
 # 1. Login
-curl -X POST https://fma.abadiops.com/api/auth/login \
+curl -X POST https://lma.abadiops.com/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"fuelman1","password":"PIN_6_DIGIT"}'
 
 # 2. Submit pengisian BBM (idempoten per client_uuid)
-curl -X POST https://fma.abadiops.com/api/issues \
+curl -X POST https://lma.abadiops.com/api/issues \
   -H "Authorization: Bearer ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{

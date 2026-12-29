@@ -5,6 +5,7 @@ workers_dev = true
 account_id = "9273ece6d47a3bb103159295c10ce9e6"
 
 routes = [
+  { pattern = "lma.abadiops.com", custom_domain = true },
   { pattern = "fma.abadiops.com", custom_domain = true }
 ]
 
@@ -12,6 +13,7 @@ routes = [
 directory = "../../pwa/fma/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/", "/index.html"]
 
 [triggers]
 crons = ["* * * * *"]

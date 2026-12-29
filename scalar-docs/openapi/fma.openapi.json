@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://fma.abadiops.com",
+      "url": "https://lma.abadiops.com",
       "description": "Production (Cloudflare Workers)"
     },
     {

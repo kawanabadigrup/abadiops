@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — aktifkan subdomain `lma.abadiops.com` & redirect 301 dari `fma.abadiops.com`
+- Berubah:
+  1. `workers/fma/wrangler.toml`: tambahkan custom domain `lma.abadiops.com` (mempertahankan `fma.abadiops.com` agar link lama tidak putus) dan set `run_worker_first = ["/", "/index.html"]` agar redirect berjalan sebelum aset statis.
+  2. `workers/fma/src/index.js`: alihkan `GET`/`HEAD` non-API dari `fma.abadiops.com` ke `https://lma.abadiops.com` (`301 Moved Permanently`) tanpa memutus endpoint `/api/*`.
+  3. Perbarui URL produksi di `workers/fma/src/openapi.js`, `scalar-docs/openapi/fma.openapi.json`, dan `scalar-docs/pages/fma/api-reference.md`.
+- Verifikasi & Deploy: `node --check` 2/2 OK; `workers/fma` `npm test` 16/16 lulus; `abadiops-fma` Version ID `f1d668ef-bfca-4c84-9a8a-3a7bc7b09eeb`; `https://fma.abadiops.com/` → **301** ke `https://lma.abadiops.com/`; `https://lma.abadiops.com/` → **200**; `https://lma.abadiops.com/api/sehat` → **200**.
+
 ### 2026-12-29 · Raka (+ Antigravity) · bersama & fma — komentar struktur & konteks proses bisnis handover
 - Berubah (hanya komentar, 0 perubahan logika runtime, tanpa file `.md` baru, tanpa rahasia/token):
   1. LMA backend: `workers/fma/src/index.js`, `workers/fma/src/accurate/{item-adjustment,receive-item,import-readonly}.js`, `workers/fma/src/routes/sync.js`.

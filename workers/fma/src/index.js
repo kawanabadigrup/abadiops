@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * KONTEKS HANDOVER — LMA (Logistic & Management App, fma.abadiops.com)
+ * KONTEKS HANDOVER — LMA (Logistic & Management App, lma.abadiops.com)
  * ============================================================================
  * Arsitektur end-to-end:
  *   PWA Offline-first (pwa/fma/dist) -> Cloudflare Worker (abadiops-fma)
@@ -121,6 +121,15 @@ export function createWorkerHandler(deps = {}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
+
+      // Alihkan akses browser lama fma.abadiops.com -> lma.abadiops.com (non-API)
+      if (
+        url.hostname === 'fma.abadiops.com' &&
+        !url.pathname.startsWith('/api/') &&
+        (request.method === 'GET' || request.method === 'HEAD')
+      ) {
+        return Response.redirect(`https://lma.abadiops.com${url.pathname}${url.search}`, 301);
+      }
 
       if (url.pathname.startsWith('/api/') && request.method === 'OPTIONS') {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
