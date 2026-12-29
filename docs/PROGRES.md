@@ -12,6 +12,15 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — ubah format nomor IA Accurate menjadi `LMA - FUEL - IA.YYYY.MM.NNNNN`
+- Berubah:
+  1. `workers/fma/src/accurate/item-adjustment.js`: tambahkan `formatWibYearMonth()` & `extractIaSequence()`, perbarui `formatIaNumber()` menjadi format `LMA - FUEL - IA.YYYY.MM.NNNNN` (tanggal WIB + nomor urut 5 digit dari `issue.code`), teruskan `filled_at` dari `buildItemAdjustmentPayload()`, dan cocokkan `expectedNumber` pada lookup anti-dobel `findExistingIaByCode()`.
+  2. `pwa/fma/src/desktop/K8PengaturanAccurate.tsx`: perbarui default, placeholder, dan teks bantuan `ia_number_prefix` menjadi `LMA - FUEL - ` (contoh `LMA - FUEL - IA.2026.12.00001`).
+  3. `tests/fma/worker.test.ts`: perbarui uji `buildItemAdjustmentPayload` & `formatIaNumber` termasuk batas pergantian tahun WIB.
+  4. Supabase Gedung 1 (`fma.app_settings` id=1): perbarui `ia_number_prefix` menjadi `'LMA - FUEL - '`.
+- Verifikasi & Deploy: `node --check` OK; `workers/fma` `npm test` 16/16 lulus; `pwa/fma` `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm test` 22/22 lulus, `npm run build` OK; `abadiops-fma` Version ID `106c693a-8efc-4d00-8bf4-50cf6b8f51fb`; `https://lma.abadiops.com/api/sehat` → **200** JSON.
+- Belum selesai / berikutnya: uji kirim 1 transaksi baru jika diperlukan; bersihkan data uji `UNIT TES LMA` & `FMA-0000225` setelah dikonfirmasi sudah dihapus di Accurate Online.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — aktifkan subdomain `lma.abadiops.com` & redirect 301 dari `fma.abadiops.com`
 - Berubah:
   1. `workers/fma/wrangler.toml`: tambahkan custom domain `lma.abadiops.com` (mempertahankan `fma.abadiops.com` agar link lama tidak putus) dan set `run_worker_first = ["/", "/index.html"]` agar redirect berjalan sebelum aset statis.

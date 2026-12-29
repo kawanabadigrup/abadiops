@@ -87,7 +87,7 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     expect(form['detailItem[0].itemAdjustmentType']).toBe('ADJUSTMENT_OUT');
     expect(form['detailItem[0].quantity']).toBe('150');
     expect(form.description).toBe('HM 12.358 - EX01 - FMA-0000001');
-    expect(form.number).toBe('LMA - FMA-0000001');
+    expect(form.number).toBe('LMA - FUEL - IA.2026.12.00001');
 
     const withCustomPrefix = buildItemAdjustmentPayload(
       {
@@ -101,14 +101,19 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       },
       { ia_number_prefix: 'BUPR-' }
     );
-    expect(withCustomPrefix.number).toBe('LMA - BUPR-FMA-0000002');
+    expect(withCustomPrefix.number).toBe('LMA - BUPR-IA.2026.12.00002');
 
-    expect(formatIaNumber('', 'FMA-0000001')).toBe('LMA - FMA-0000001');
-    expect(formatIaNumber('LMA', 'FMA-0000001')).toBe('LMA - FMA-0000001');
-    expect(formatIaNumber('LMA -', 'FMA-0000001')).toBe('LMA - FMA-0000001');
-    expect(formatIaNumber('LMA - ', 'FMA-0000001')).toBe('LMA - FMA-0000001');
-    expect(formatIaNumber('LMA-', 'FMA-0000001')).toBe('LMA-FMA-0000001');
-    expect(formatIaNumber('BUPR-', 'FMA-0000001')).toBe('LMA - BUPR-FMA-0000001');
+    expect(formatIaNumber('', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA -', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA - ', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA - FUEL', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA - FUEL -', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA - FUEL - ', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - FUEL - IA.2026.12.00001');
+    expect(formatIaNumber('LMA-', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA-IA.2026.12.00001');
+    expect(formatIaNumber('BUPR-', 'FMA-0000001', '2026-12-17T20:00:00Z')).toBe('LMA - BUPR-IA.2026.12.00001');
+    // Batas pergantian tahun WIB: 2026-12-31T20:00:00Z = 2027-01-01 03:00 WIB
+    expect(formatIaNumber('LMA - FUEL - ', 'FMA-0000225', '2026-12-31T20:00:00Z')).toBe('LMA - FUEL - IA.2027.01.00225');
   });
 
   it('mencegah IA dobel saat timeout jaringan lewat lookup item-adjustment/list.do', async () => {

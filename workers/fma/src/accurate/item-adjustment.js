@@ -5,6 +5,7 @@
  * KONTEKS PROSES BISNIS (HANDOVER):
  * - Semua tanggal wajib dihitung dalam WIB (UTC+7) karena Worker berjalan di UTC.
  * - Nomor dokumen IA Accurate WAJIB diawali "LMA - " (dijaga oleh formatIaNumber())
+ *   dengan format default "LMA - FUEL - IA.YYYY.MM.NNNNN" (tanggal WIB + urutan 5 digit)
  *   agar transaksi asal aplikasi LMA mudah dilacak & dibedakan dari input manual Accurate.
  * - Parameter akuntansi default di DB (fma.app_settings) untuk BUPR:
  *   item_no="100001" (Fuel site, satuan PCS di Accurate artinya Liter),
@@ -41,24 +42,43 @@ export function renderTemplate(template, vars) {
     .replace(/\{liter\}/g, vars.liter);
 }
 
-export function formatIaNumber(prefix, code) {
+export function formatWibYearMonth(isoOrDate) {
+  const dt = new Date(isoOrDate);
+  const wibMs = dt.getTime() + 7 * 3600 * 1000;
+  const wib = new Date(wibMs);
+  const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = wib.getUTCFullYear();
+  return `${yyyy}.${mm}`;
+}
+
+export function extractIaSequence(code) {
+  const raw = String(code || '').trim();
+  const m = raw.match(/(\d+)$/);
+  if (m) {
+    return String(Number(m[1])).padStart(5, '0');
+  }
+  return raw;
+}
+
+export function formatIaNumber(prefix, code, filledAt) {
+  const iaBody = `IA.${formatWibYearMonth(filledAt || Date.now())}.${extractIaSequence(code)}`;
   const raw = String(prefix || '');
   const trimmed = raw.trim();
-  if (!trimmed) {
-    return `LMA - ${code}`;
-  }
-  if (/^LMA$/i.test(trimmed)) {
-    return `LMA - ${code}`;
-  }
-  if (/^LMA\s+-$/i.test(trimmed)) {
-    return `LMA - ${code}`;
+  if (!trimmed || /^LMA$/i.test(trimmed) || /^LMA\s+-$/i.test(trimmed)) {
+    return `LMA - FUEL - ${iaBody}`;
   }
   if (/^LMA\b/i.test(trimmed)) {
+    if (/\s-$/.test(trimmed)) {
+      return `${trimmed} ${iaBody}`;
+    }
     const lead = raw.trimStart();
-    return `${lead}${code}`;
+    if (/[\s.-]$/.test(lead)) {
+      return `${lead}${iaBody}`;
+    }
+    return `${trimmed} - ${iaBody}`;
   }
   const lead = raw.trimStart();
-  return `LMA - ${lead}${code}`;
+  return `LMA - ${lead}${iaBody}`;
 }
 
 export function buildItemAdjustmentPayload(issue, settings) {
@@ -83,7 +103,7 @@ export function buildItemAdjustmentPayload(issue, settings) {
   };
 
   if (issue.code) {
-    form.number = formatIaNumber(settings.ia_number_prefix, issue.code);
+    form.number = formatIaNumber(settings.ia_number_prefix, issue.code, issue.filled_at);
   }
   if (settings.branch_name) {
     form.branchName = settings.branch_name;
@@ -119,8 +139,11 @@ export function computeNextRetry(retryCount, errorKind, nowMs = Date.now()) {
   };
 }
 
-export async function findExistingIaByCode(accurate, issue) {
+export async function findExistingIaByCode(accurate, issue, settings = {}) {
   const transDate = formatWibDate(issue.filled_at);
+  const expectedNumber = issue.code
+    ? formatIaNumber(settings.ia_number_prefix, issue.code, issue.filled_at)
+    : null;
   const res = await accurate.callApi('/item-adjustment/list.do', {
     method: 'GET',
     query: {
@@ -135,6 +158,7 @@ export async function findExistingIaByCode(accurate, issue) {
   return (
     rows.find(
       (r) =>
+        (expectedNumber && r.number === expectedNumber) ||
         (r.number && String(r.number).includes(issue.code)) ||
         (r.description && String(r.description).includes(issue.code))
     ) || null
@@ -173,7 +197,7 @@ export async function processIaQueue({ supa, accurate, settings, limit = 8, nowF
       // Anti-dobel: jika koneksi putus/timeout, cek dulu di Accurate apakah IA sudah masuk
       if (kind === 'network') {
         try {
-          const existing = await findExistingIaByCode(accurate, issue);
+          const existing = await findExistingIaByCode(accurate, issue, settings);
           if (existing) {
             await supa.rpc('worker_complete_issue', {
               p_issue_id: issue.id,
