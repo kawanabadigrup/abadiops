@@ -10,7 +10,7 @@
  *   format nomor "LMA - FUEL - RI.YYYY.MM.NNNNN".
  */
 import { formatWibDate, formatWibYearMonth } from './item-adjustment.js';
-import { parseWibDateToIso } from './receive-item.js';
+import { formatWibDateTime, parseWibDateToIso } from './receive-item.js';
 import { syncStockSnapshots } from './stock-refs.js';
 
 function normalizeDocPrefix(prefix) {
@@ -112,19 +112,36 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
   };
 }
 
-export async function syncSolarPurchaseOrders({ supa, accurate, settings, pageSize = 25 }) {
+export async function syncSolarPurchaseOrders({
+  supa,
+  accurate,
+  settings,
+  syncState = {},
+  useCursor = false,
+  pageSize = 25,
+  nowFn = () => Date.now(),
+}) {
   const itemNo = settings?.item_no || '100001';
+  const cursor = useCursor ? syncState?.purchase_orders?.cursor || null : null;
+  const query = {
+    fields: 'id,number,transDate,lastUpdate,statusName,vendor,description,totalAmount',
+    'sp.pageSize': String(pageSize),
+    'sp.sort': 'transDate|desc',
+  };
+
+  if (cursor) {
+    query['filter.lastUpdate.op'] = 'GREATER_EQUAL_THAN';
+    query['filter.lastUpdate.val[0]'] = formatWibDateTime(cursor);
+  }
+
   const listRes = await accurate.callApi('/purchase-order/list.do', {
     method: 'GET',
-    query: {
-      fields: 'id,number,transDate,statusName,vendor,description,totalAmount',
-      'sp.pageSize': String(pageSize),
-      'sp.sort': 'transDate|desc',
-    },
+    query,
   });
 
   const headers = Array.isArray(listRes?.d) ? listRes.d : [];
   const rowsToUpsert = [];
+  let maxLastUpdate = cursor;
 
   for (const h of headers) {
     if (!h?.id) continue;
@@ -136,11 +153,23 @@ export async function syncSolarPurchaseOrders({ supa, accurate, settings, pageSi
     if (parsed && parsed.po_number) {
       rowsToUpsert.push(parsed);
     }
+    if (h.lastUpdate && (!maxLastUpdate || String(h.lastUpdate) > String(maxLastUpdate))) {
+      maxLastUpdate = String(h.lastUpdate);
+    }
   }
 
   let upserted = 0;
   if (rowsToUpsert.length > 0) {
     upserted = Number((await supa.rpc('worker_upsert_purchase_orders', { p_rows: rowsToUpsert })) || 0);
+  }
+
+  if (useCursor || !syncState?.purchase_orders?.cursor) {
+    await supa.rpc('worker_set_state', {
+      p_job_name: 'purchase_orders',
+      p_cursor: maxLastUpdate || formatWibDateTime(nowFn()),
+      p_meta: { checked: headers.length, solarFound: rowsToUpsert.length, upserted },
+      p_ok: true,
+    });
   }
 
   return {

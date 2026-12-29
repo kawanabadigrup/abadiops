@@ -17,6 +17,7 @@ import {
   extractSolarPoFromDetail,
   formatPoNumber,
   formatRiNumber,
+  syncSolarPurchaseOrders,
 } from '../../workers/fma/src/accurate/purchase-order.js';
 import { syncStockSnapshots } from '../../workers/fma/src/accurate/stock-refs.js';
 import { createWorkerHandler, getWibClock } from '../../workers/fma/src/index.js';
@@ -799,6 +800,40 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
 
     currentRole = 'admin';
     expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', { headers }), TEST_ENV)).status).toBe(200);
+
+    // Uji syncSolarPurchaseOrders dengan cursor lastUpdate WIB (hemat 1 request saat kosong)
+    const poUrls: string[] = [];
+    const poStateCalls: Array<{ fn: string; params: Record<string, unknown> }> = [];
+    const poSupa = {
+      async rpc(fn: string, params: Record<string, unknown>) {
+        poStateCalls.push({ fn, params });
+        return 0;
+      },
+    };
+    const poAccurate = createAccurateClient(TEST_ENV, {
+      initialHost: 'https://zeus.accurate.id',
+      minGapMs: 0,
+      fetchFn: async (url) => {
+        poUrls.push(String(url));
+        return Response.json({ s: true, d: [] });
+      },
+    });
+    const cursorRes = await syncSolarPurchaseOrders({
+      supa: poSupa,
+      accurate: poAccurate,
+      settings: { item_no: '100001' },
+      syncState: { purchase_orders: { cursor: '2026-12-29T09:00:00Z' } },
+      useCursor: true,
+      pageSize: 20,
+    });
+    expect(cursorRes).toEqual({ checked: 0, solarFound: 0, upserted: 0 });
+    expect(poUrls).toHaveLength(1);
+    expect(poUrls[0]).toContain('filter.lastUpdate.op=GREATER_EQUAL_THAN');
+    expect(poUrls[0]).toContain('29%2F12%2F2026+16%3A00%3A00'); // WIB +7
+    expect(poStateCalls[0]).toMatchObject({
+      fn: 'worker_set_state',
+      params: { p_job_name: 'purchase_orders', p_ok: true },
+    });
   });
 
   it('tidak ada kredensial Accurate/Supabase yang di-hardcode di workers/fma/src', () => {

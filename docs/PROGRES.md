@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — jalankan cron sync PO solar tiap 1 menit dengan cursor `lastUpdate`
+- Berubah:
+  1. `workers/fma/src/accurate/purchase-order.js`: tambahkan dukungan `useCursor` dengan `filter.lastUpdate` format WIB (`formatWibDateTime`) dan simpan cursor ke `worker_set_state` (`purchase_orders`).
+  2. `workers/fma/src/index.js`: jalankan `syncSolarPurchaseOrders` tiap **1 menit** (pakai cursor `lastUpdate`, `pageSize: 20`, non-fatal). Tombol **Segarkan PO** tetap menarik 25 PO terbaru penuh tanpa cursor.
+  3. `tests/fma/worker.test.ts`: tambahkan uji `syncSolarPurchaseOrders` mode cursor WIB (1 request saat kosong & `worker_set_state`).
+- Verifikasi: `node --check` 2/2 OK, `workers/fma` `npm test` 17/17 lulus.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — percepat cron RI & snapshot stok ke 1 menit + cron PO solar 5 menit
 - Berubah:
   1. `workers/fma/src/index.js`: jalankan `processIaQueue`, `syncReceiveItems`, dan `syncStockSnapshots` tiap **1 menit**, serta tambahkan `syncSolarPurchaseOrders` (`pageSize: 20`, non-fatal) tiap **5 menit**. Rekonsiliasi RI 35 hari tetap pukul **02:15 WIB**.
