@@ -12,6 +12,12 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — hapus tombol `+ Buat PO Solar` di halaman PO & Receive
+- Berubah:
+  1. `pwa/fma/src/desktop/K4bReceivePo.tsx`: hapus tombol `+ Buat PO Solar`, modal buat PO, dan state/prop terkait (`isAdmin`, `vendors`).
+  2. `pwa/fma/src/desktop/DesktopShell.tsx` & `pwa/fma/src/App.tsx`: hapus prop `isAdmin` yang tidak terpakai pada `<K4bReceivePo />`.
+- Verifikasi: `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm --prefix pwa/fma test` 22/22 lulus, `npm --prefix pwa/fma run build` OK.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — batasi subrequest sync PO solar & tampilkan banner hasil/error di UI
 - Berubah:
   1. `workers/fma/src/accurate/purchase-order.js`: turunkan default `pageSize` `syncSolarPurchaseOrders` dari `50` ke `25` agar total subrequest per klik **Segarkan PO** aman di bawah batas 50 Cloudflare Workers.

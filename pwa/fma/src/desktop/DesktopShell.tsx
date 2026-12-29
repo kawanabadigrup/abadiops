@@ -309,7 +309,6 @@ export function DesktopShell(props: DesktopShellProps) {
         {!(props.isLoading && warehouses.length === 0) && page === 'k4po' && isSupervisorFuel && (
           <K4bReceivePo
             apiLive={apiLive}
-            isAdmin={isAdmin}
             warehouses={warehouses}
             onRefreshLive={props.onRefreshLive}
             onNotify={props.onNotify}

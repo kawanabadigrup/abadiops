@@ -756,7 +756,6 @@ export function App() {
         ) : activeTab === 'receive' && isSupervisorFuel ? (
           <K4bReceivePo
             apiLive={apiLive}
-            isAdmin={user.role === 'admin'}
             warehouses={warehouses}
             onRefreshLive={refreshLiveData}
             onNotify={showToast}

@@ -1,19 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PackageCheck, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { PackageCheck, RefreshCw, Search, X } from 'lucide-react';
 import {
-  apiCreatePurchaseOrder,
   apiListPurchaseOrders,
   apiReceivePurchaseOrder,
   apiSyncPurchaseOrders,
   type ApiPurchaseOrder,
-  type ApiVendorRef,
 } from '../api/fmaApi';
 import { formatRibuan } from '../domain/kalkulasi';
 import type { FuelWarehouse } from '../types/fma';
 
 interface K4bReceivePoProps {
   apiLive: boolean;
-  isAdmin: boolean;
   warehouses: FuelWarehouse[];
   onRefreshLive?: () => Promise<unknown> | void;
   onNotify: (message: string) => void;
@@ -36,28 +33,17 @@ function todayIso(): string {
 
 export function K4bReceivePo({
   apiLive,
-  isAdmin,
   warehouses,
   onRefreshLive,
   onNotify,
   compact = false,
 }: K4bReceivePoProps) {
   const [rows, setRows] = useState<ApiPurchaseOrder[]>([]);
-  const [vendors, setVendors] = useState<ApiVendorRef[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [filter, setFilter] = useState<StatusFilter>('open');
   const [query, setQuery] = useState('');
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [vendorNo, setVendorNo] = useState('');
-  const [vendorName, setVendorName] = useState('');
-  const [poQty, setPoQty] = useState('10000');
-  const [poPrice, setPoPrice] = useState('');
-  const [poDate, setPoDate] = useState(todayIso);
-  const [poDesc, setPoDesc] = useState('');
-  const [creating, setCreating] = useState(false);
 
   const [receiveTarget, setReceiveTarget] = useState<ApiPurchaseOrder | null>(null);
   const [receiveQty, setReceiveQty] = useState('');
@@ -72,7 +58,6 @@ export function K4bReceivePo({
     try {
       const res = await apiListPurchaseOrders();
       setRows(res.purchase_orders || []);
-      setVendors(res.vendors || []);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal memuat daftar PO Solar.');
     } finally {
@@ -96,7 +81,6 @@ export function K4bReceivePo({
     try {
       const res = await apiSyncPurchaseOrders();
       setRows(res.purchase_orders || []);
-      setVendors(res.vendors || []);
       const msg = `Sinkron PO selesai: ${res.summary.solarFound} PO solar ditemukan dari ${res.summary.checked} PO Accurate terbaru.`;
       setSyncNotice({ kind: 'info', text: msg });
       onNotify(msg);
@@ -148,42 +132,6 @@ export function K4bReceivePo({
     }
   };
 
-  const handleCreatePo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const qty = Number(poQty);
-    if (!vendorNo.trim()) {
-      onNotify('Kode/Supplier wajib diisi atau dipilih.');
-      return;
-    }
-    if (!Number.isFinite(qty) || qty <= 0) {
-      onNotify('Jumlah liter PO harus lebih dari 0.');
-      return;
-    }
-    setCreating(true);
-    try {
-      const res = await apiCreatePurchaseOrder({
-        vendor_no: vendorNo.trim(),
-        vendor_name: vendorName.trim() || vendorNo.trim(),
-        quantity: qty,
-        unit_price: poPrice ? Number(poPrice) : null,
-        trans_date: poDate,
-        description: poDesc.trim() || `Pembelian Fuel ${formatRibuan(qty)} L`,
-      });
-      onNotify(`PO Solar berhasil dibuat: ${res.purchase_order.po_number}`);
-      setCreateOpen(false);
-      setVendorNo('');
-      setVendorName('');
-      setPoQty('10000');
-      setPoPrice('');
-      setPoDesc('');
-      await loadData();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal membuat PO Solar di Accurate.');
-    } finally {
-      setCreating(false);
-    }
-  };
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((po) => {
@@ -219,16 +167,6 @@ export function K4bReceivePo({
           >
             <RefreshCw size={15} /> {syncing ? 'Menarik PO...' : 'Segarkan PO'}
           </button>
-          {isAdmin && (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={!apiLive}
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus size={15} /> Buat PO Solar
-            </button>
-          )}
         </div>
       </div>
 
@@ -481,123 +419,6 @@ export function K4bReceivePo({
         </div>
       )}
 
-      {/* Modal Buat PO Solar (Khusus Admin) */}
-      {createOpen && isAdmin && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(11, 31, 58, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            zIndex: 60,
-          }}
-        >
-          <form
-            className="card"
-            onSubmit={handleCreatePo}
-            style={{ width: '100%', maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 12 }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: 16, fontWeight: 900 }}>Buat PO Solar Baru</div>
-              <button type="button" className="btn btn-sm btn-outline" onClick={() => setCreateOpen(false)}>
-                <X size={15} />
-              </button>
-            </div>
-            {vendors.length > 0 && (
-              <div>
-                <label className="desktop-field-label">Pilih Supplier dari Accurate</label>
-                <select
-                  className="desktop-input"
-                  style={{ width: '100%' }}
-                  value={vendorNo}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setVendorNo(code);
-                    const found = vendors.find((v) => (v.ref_code || v.ref_name) === code);
-                    if (found) setVendorName(found.ref_name);
-                  }}
-                >
-                  <option value="">-- Pilih supplier --</option>
-                  {vendors.map((v) => (
-                    <option key={`${v.ref_code}-${v.ref_name}`} value={v.ref_code || v.ref_name}>
-                      {v.ref_name} {v.ref_code ? `(${v.ref_code})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div>
-              <label className="desktop-field-label">Kode Supplier Accurate (vendorNo)</label>
-              <input
-                className="desktop-input"
-                style={{ width: '100%' }}
-                required
-                placeholder="Mis. V.00001"
-                value={vendorNo}
-                onChange={(e) => setVendorNo(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <label className="desktop-field-label">Jumlah Liter</label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  className="desktop-input"
-                  style={{ width: '100%' }}
-                  value={poQty}
-                  onChange={(e) => setPoQty(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="desktop-field-label">Harga / Liter (Opsional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  className="desktop-input"
-                  style={{ width: '100%' }}
-                  placeholder="Default Accurate"
-                  value={poPrice}
-                  onChange={(e) => setPoPrice(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <label className="desktop-field-label">Tanggal PO</label>
-              <input
-                type="date"
-                required
-                className="desktop-input"
-                style={{ width: '100%' }}
-                value={poDate}
-                onChange={(e) => setPoDate(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="desktop-field-label">Keterangan</label>
-              <input
-                className="desktop-input"
-                style={{ width: '100%' }}
-                placeholder="Pembelian Fuel 10.000 L BUPR"
-                value={poDesc}
-                onChange={(e) => setPoDesc(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-              <button type="button" className="btn btn-sm btn-outline" onClick={() => setCreateOpen(false)}>
-                Batal
-              </button>
-              <button type="submit" className="btn btn-sm btn-primary" disabled={creating}>
-                <Plus size={15} /> {creating ? 'Mengirim PO...' : 'Kirim PO ke Accurate'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
