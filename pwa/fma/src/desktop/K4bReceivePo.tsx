@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { PackageCheck, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, CheckCircle2, Circle, Eye, PackageCheck, RefreshCw, Search, X } from 'lucide-react';
 import {
   apiListPurchaseOrders,
   apiReceivePurchaseOrder,
   apiSyncPurchaseOrders,
   type ApiPurchaseOrder,
 } from '../api/fmaApi';
+import { SignaturePad, compressImageFile } from '../components/SignaturePad';
 import { formatRibuan } from '../domain/kalkulasi';
 import type { FuelWarehouse } from '../types/fma';
 
@@ -49,8 +50,14 @@ export function K4bReceivePo({
   const [receiveQty, setReceiveQty] = useState('');
   const [receiveWarehouseId, setReceiveWarehouseId] = useState('');
   const [receiveDate, setReceiveDate] = useState(todayIso);
+  const [deliveryNoteNo, setDeliveryNoteNo] = useState('');
+  const [deliveryNotePhoto, setDeliveryNotePhoto] = useState('');
+  const [receiverSignature, setReceiverSignature] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [receiveNotes, setReceiveNotes] = useState('');
   const [receiving, setReceiving] = useState(false);
+  const [proofTarget, setProofTarget] = useState<ApiPurchaseOrder | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadData = async () => {
     if (!apiLive) return;
@@ -99,17 +106,44 @@ export function K4bReceivePo({
     setReceiveQty(String(remaining > 0 ? remaining : Number(po.qty_ordered || 0)));
     setReceiveWarehouseId(warehouses[0]?.id || '');
     setReceiveDate(todayIso());
+    setDeliveryNoteNo('');
+    setDeliveryNotePhoto('');
+    setReceiverSignature('');
     setReceiveNotes('');
   };
 
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const compressed = await compressImageFile(file);
+      setDeliveryNotePhoto(compressed);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memproses foto surat jalan.');
+    } finally {
+      setPhotoBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  const hasSjNo = deliveryNoteNo.trim().length > 0;
+  const hasSjPhoto = deliveryNotePhoto.startsWith('data:image/');
+  const hasSignature = receiverSignature.startsWith('data:image/');
+  const canConfirmReceive =
+    Boolean(receiveTarget) &&
+    Number(receiveQty) > 0 &&
+    Boolean(receiveDate) &&
+    hasSjNo &&
+    hasSjPhoto &&
+    hasSignature &&
+    !photoBusy &&
+    !receiving;
+
   const handleConfirmReceive = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!receiveTarget) return;
+    if (!receiveTarget || !canConfirmReceive) return;
     const qty = Number(receiveQty);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      onNotify('Jumlah liter diterima harus lebih dari 0.');
-      return;
-    }
     const selectedWh = warehouses.find((w) => w.id === receiveWarehouseId);
     setReceiving(true);
     try {
@@ -119,6 +153,9 @@ export function K4bReceivePo({
         warehouse_id: selectedWh?.id,
         warehouse_name: selectedWh?.code || 'BUPR',
         trans_date: receiveDate,
+        delivery_note_no: deliveryNoteNo.trim(),
+        delivery_note_photo: deliveryNotePhoto,
+        receiver_signature: receiverSignature,
         notes: receiveNotes.trim(),
       });
       onNotify(`Berhasil Receive! RI ${res.receive_item.ri_no} (${formatRibuan(qty)} L) masuk Accurate & stok tangki.`);
@@ -256,11 +293,15 @@ export function K4bReceivePo({
                       <strong>{formatRibuan(remaining)} L</strong>{' '}
                       <span style={{ color: 'var(--fma-steel-muted)' }}>/ {formatRibuan(ordered)} L</span>
                     </div>
-                    {canReceive && (
+                    {canReceive ? (
                       <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
                         <PackageCheck size={14} /> Receive
                       </button>
-                    )}
+                    ) : po.raw_payload?.receive_proof ? (
+                      <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
+                        <Eye size={14} /> Bukti
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -312,6 +353,10 @@ export function K4bReceivePo({
                           <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
                             <PackageCheck size={14} /> Receive
                           </button>
+                        ) : po.raw_payload?.receive_proof ? (
+                          <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
+                            <Eye size={14} /> Bukti
+                          </button>
                         ) : (
                           <span style={{ fontSize: 12, color: 'var(--fma-steel-muted)' }}>Selesai</span>
                         )}
@@ -335,14 +380,22 @@ export function K4bReceivePo({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 16,
+            padding: 14,
             zIndex: 60,
           }}
         >
           <form
             className="card"
             onSubmit={handleConfirmReceive}
-            style={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{
+              width: '100%',
+              maxWidth: 460,
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ fontSize: 16, fontWeight: 900 }}>Konfirmasi Receive Solar</div>
@@ -373,49 +426,216 @@ export function K4bReceivePo({
                 ))}
               </select>
             </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label className="desktop-field-label">Liter Aktual Masuk</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  required
+                  className="desktop-input"
+                  style={{ width: '100%' }}
+                  value={receiveQty}
+                  onChange={(e) => setReceiveQty(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="desktop-field-label">Tanggal Terima</label>
+                <input
+                  type="date"
+                  required
+                  className="desktop-input"
+                  style={{ width: '100%' }}
+                  value={receiveDate}
+                  onChange={(e) => setReceiveDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* 1. No. Surat Jalan (Wajib) */}
             <div>
-              <label className="desktop-field-label">Liter Aktual Masuk Tangki</label>
+              <label className="desktop-field-label">No. Surat Jalan *</label>
               <input
-                type="number"
-                step="0.01"
-                min="1"
-                required
                 className="desktop-input"
                 style={{ width: '100%' }}
-                value={receiveQty}
-                onChange={(e) => setReceiveQty(e.target.value)}
+                required
+                placeholder="Mis. SJ-2026-00123"
+                value={deliveryNoteNo}
+                onChange={(e) => setDeliveryNoteNo(e.target.value)}
               />
             </div>
+
+            {/* 2. Foto Surat Jalan (Wajib — buka kamera langsung di HP) */}
             <div>
-              <label className="desktop-field-label">Tanggal Terima</label>
+              <label className="desktop-field-label">Foto Surat Jalan *</label>
               <input
-                type="date"
-                required
-                className="desktop-input"
-                style={{ width: '100%' }}
-                value={receiveDate}
-                onChange={(e) => setReceiveDate(e.target.value)}
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                style={{ display: 'none' }}
+                onChange={handlePhotoChange}
               />
+              {deliveryNotePhoto ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <img
+                    src={deliveryNotePhoto}
+                    alt="Foto Surat Jalan"
+                    style={{
+                      width: '100%',
+                      maxHeight: 190,
+                      objectFit: 'cover',
+                      borderRadius: 10,
+                      border: '1px solid #CBD5E1',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    <Camera size={14} /> Ambil Ulang Foto Surat Jalan
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={photoBusy}
+                  style={{
+                    width: '100%',
+                    padding: '16px 12px',
+                    borderRadius: 10,
+                    border: '1.5px dashed #0F294A',
+                    background: '#F4F7FA',
+                    color: '#0F294A',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Camera size={18} /> {photoBusy ? 'Memproses foto...' : 'Ambil Foto Surat Jalan'}
+                </button>
+              )}
             </div>
+
+            {/* 3. Tanda Tangan Penerima (Wajib) */}
             <div>
-              <label className="desktop-field-label">No. Surat Jalan / Catatan (Opsional)</label>
+              <label className="desktop-field-label">Tanda Tangan Penerima *</label>
+              <SignaturePad value={receiverSignature} onChange={setReceiverSignature} height={130} />
+            </div>
+
+            {/* Catatan Tambahan */}
+            <div>
+              <label className="desktop-field-label">Catatan / No. Truk (Opsional)</label>
               <input
                 className="desktop-input"
                 style={{ width: '100%' }}
-                placeholder="Mis. SJ-123 / Truk B 1234 XX"
+                placeholder="Mis. Truk B 1234 XX / segel utuh"
                 value={receiveNotes}
                 onChange={(e) => setReceiveNotes(e.target.value)}
               />
             </div>
+
+            {/* Checklist Syarat Kunci Tombol */}
+            <div
+              style={{
+                background: canConfirmReceive ? '#ECFDF5' : '#F8FAFC',
+                border: `1px solid ${canConfirmReceive ? '#A7F3D0' : '#E2E8F0'}`,
+                borderRadius: 10,
+                padding: '8px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: hasSjNo ? '#047857' : '#64748B', fontWeight: 700 }}>
+                {hasSjNo ? <CheckCircle2 size={14} /> : <Circle size={14} />} No. Surat Jalan diisi
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: hasSjPhoto ? '#047857' : '#64748B', fontWeight: 700 }}>
+                {hasSjPhoto ? <CheckCircle2 size={14} /> : <Circle size={14} />} Foto Surat Jalan dilampirkan
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: hasSignature ? '#047857' : '#64748B', fontWeight: 700 }}>
+                {hasSignature ? <CheckCircle2 size={14} /> : <Circle size={14} />} Tanda Tangan Penerima terisi
+              </div>
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
               <button type="button" className="btn btn-sm btn-outline" onClick={() => setReceiveTarget(null)}>
                 Batal
               </button>
-              <button type="submit" className="btn btn-sm btn-primary" disabled={receiving}>
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={!canConfirmReceive}
+                style={!canConfirmReceive ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+              >
                 <PackageCheck size={15} /> {receiving ? 'Mengirim ke Accurate...' : 'Konfirmasi Receive'}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal Lihat Bukti Terima (SJ + TTD) */}
+      {proofTarget && proofTarget.raw_payload?.receive_proof && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(11, 31, 58, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 14,
+            zIndex: 60,
+          }}
+        >
+          <div
+            className="card"
+            style={{ width: '100%', maxWidth: 460, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontSize: 16, fontWeight: 900 }}>Bukti Terima Solar</div>
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(null)}>
+                <X size={15} />
+              </button>
+            </div>
+            <div style={{ fontSize: 12, background: '#F4F7FA', border: '1px solid #D8E2EE', borderRadius: 10, padding: 10 }}>
+              <div><strong>No. PO:</strong> {proofTarget.po_number}</div>
+              <div><strong>No. RI:</strong> {proofTarget.last_ri_no || '-'}</div>
+              <div><strong>No. Surat Jalan:</strong> {proofTarget.raw_payload.receive_proof.delivery_note_no || '-'}</div>
+              {proofTarget.raw_payload.receive_proof.notes && (
+                <div><strong>Catatan:</strong> {proofTarget.raw_payload.receive_proof.notes}</div>
+              )}
+            </div>
+            {proofTarget.raw_payload.receive_proof.delivery_note_photo && (
+              <div>
+                <div className="desktop-field-label">Foto Surat Jalan</div>
+                <img
+                  src={proofTarget.raw_payload.receive_proof.delivery_note_photo}
+                  alt="Bukti Surat Jalan"
+                  style={{ width: '100%', borderRadius: 10, border: '1px solid #CBD5E1' }}
+                />
+              </div>
+            )}
+            {proofTarget.raw_payload.receive_proof.receiver_signature && (
+              <div>
+                <div className="desktop-field-label">Tanda Tangan Penerima</div>
+                <img
+                  src={proofTarget.raw_payload.receive_proof.receiver_signature}
+                  alt="Tanda Tangan Penerima"
+                  style={{ width: '100%', maxHeight: 140, objectFit: 'contain', background: '#FFFFFF', borderRadius: 10, border: '1px solid #CBD5E1' }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 

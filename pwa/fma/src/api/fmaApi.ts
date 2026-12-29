@@ -755,6 +755,14 @@ export interface ApiVendorRef {
   ref_code: string | null;
 }
 
+export interface ApiReceiveProof {
+  delivery_note_no?: string;
+  delivery_note_photo?: string;
+  receiver_signature?: string;
+  notes?: string;
+  received_at?: string;
+}
+
 export interface ApiPurchaseOrder {
   id: string;
   accurate_po_id: string | null;
@@ -773,6 +781,7 @@ export interface ApiPurchaseOrder {
   source: 'accurate' | 'lma';
   last_received_at: string | null;
   last_ri_no: string | null;
+  raw_payload?: { receive_proof?: ApiReceiveProof } & Record<string, unknown>;
 }
 
 export async function apiListPurchaseOrders(): Promise<{
@@ -814,6 +823,9 @@ export async function apiReceivePurchaseOrder(
     warehouse_id?: string;
     warehouse_name?: string;
     trans_date?: string;
+    delivery_note_no: string;
+    delivery_note_photo: string;
+    receiver_signature: string;
     notes?: string;
   }
 ): Promise<{

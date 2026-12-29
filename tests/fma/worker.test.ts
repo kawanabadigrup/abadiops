@@ -768,9 +768,11 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       quantity: 6000,
       warehouseName: 'BUPR',
       transDate: '2026-12-29T05:00:00Z',
+      deliveryNoteNo: 'SJ-00123',
       riNumber: 'LMA - FUEL - RI.2026.12.00001',
     });
     expect(riForm.number).toBe('LMA - FUEL - RI.2026.12.00001');
+    expect(riForm.receiveNumber).toBe('SJ-00123');
     expect(riForm['detailItem[0].purchaseOrderNumber']).toBe('PO.SKA.2026.12.00044');
     expect(riForm['detailItem[0].warehouseName']).toBe('BUPR');
     expect(riForm['detailItem[0].quantity']).toBe('6000');
@@ -800,6 +802,21 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
 
     currentRole = 'admin';
     expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', { headers }), TEST_ENV)).status).toBe(200);
+
+    // Receive tanpa surat jalan / foto / tanda tangan harus ditolak (HTTP 400)
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders/po-1/receive', {
+      method: 'POST', headers, body: JSON.stringify({ quantity: 1000 }),
+    }), TEST_ENV)).status).toBe(400);
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders/po-1/receive', {
+      method: 'POST', headers, body: JSON.stringify({ quantity: 1000, delivery_note_no: 'SJ-1' }),
+    }), TEST_ENV)).status).toBe(400);
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders/po-1/receive', {
+      method: 'POST', headers, body: JSON.stringify({
+        quantity: 1000,
+        delivery_note_no: 'SJ-1',
+        delivery_note_photo: 'data:image/jpeg;base64,AAA',
+      }),
+    }), TEST_ENV)).status).toBe(400);
 
     // Uji syncSolarPurchaseOrders dengan cursor lastUpdate WIB (hemat 1 request saat kosong)
     const poUrls: string[] = [];

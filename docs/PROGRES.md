@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — wajibkan surat jalan, foto kamera, dan tanda tangan sebelum Receive Solar
+- Berubah:
+  1. `pwa/fma/src/components/SignaturePad.tsx`: komponen canvas tanda tangan (Pointer Events, dukungan HP & desktop) + helper `compressImageFile()` untuk kompres foto surat jalan ke JPEG ringan.
+  2. `pwa/fma/src/desktop/K4bReceivePo.tsx` & `pwa/fma/src/api/fmaApi.ts`: kunci (`disabled`) tombol **Konfirmasi Receive** sampai **No. Surat Jalan**, **Foto Surat Jalan** (`capture="environment"` otomatis buka kamera di HP), dan **Tanda Tangan Penerima** lengkap. Tambahkan checklist syarat & tombol **Bukti** untuk melihat kembali foto SJ & TTD pada PO selesai.
+  3. `workers/fma/src/routes/purchase-orders.js` & `workers/fma/src/accurate/purchase-order.js`: validasi server wajib `delivery_note_no`, `delivery_note_photo`, `receiver_signature` (maks 1,5 MB), kirim `receiveNumber` (No. Surat Jalan) ke Accurate Online, dan simpan `receive_proof` ke `fma.fuel_receipts.raw_payload` serta `fma.purchase_orders.raw_payload`.
+  4. `tests/fma/worker.test.ts`: tambahkan uji `receiveNumber` dan penolakan HTTP `400` bila syarat surat jalan / foto / tanda tangan kosong.
+- Verifikasi: `node --check` 2/2 OK, `workers/fma` `npm test` 17/17 lulus, `pwa/fma` `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm test` 22/22 lulus, `npm run build` OK.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — jalankan cron sync PO solar tiap 1 menit dengan cursor `lastUpdate`
 - Berubah:
   1. `workers/fma/src/accurate/purchase-order.js`: tambahkan dukungan `useCursor` dengan `filter.lastUpdate` format WIB (`formatWibDateTime`) dan simpan cursor ke `worker_set_state` (`purchase_orders`).

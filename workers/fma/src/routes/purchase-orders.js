@@ -116,6 +116,21 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
     if (!Number.isFinite(quantity) || quantity <= 0) {
       return Response.json({ ok: false, error: 'Jumlah liter diterima harus lebih dari 0.' }, { status: 400 });
     }
+    const deliveryNoteNo = String(body.delivery_note_no || '').trim();
+    const deliveryNotePhoto = String(body.delivery_note_photo || '').trim();
+    const receiverSignature = String(body.receiver_signature || '').trim();
+    if (!deliveryNoteNo) {
+      return Response.json({ ok: false, error: 'Nomor surat jalan wajib diisi.' }, { status: 400 });
+    }
+    if (!deliveryNotePhoto.startsWith('data:image/')) {
+      return Response.json({ ok: false, error: 'Foto surat jalan wajib dilampirkan.' }, { status: 400 });
+    }
+    if (!receiverSignature.startsWith('data:image/')) {
+      return Response.json({ ok: false, error: 'Tanda tangan penerima wajib diisi.' }, { status: 400 });
+    }
+    if (deliveryNotePhoto.length > 1_500_000 || receiverSignature.length > 1_500_000) {
+      return Response.json({ ok: false, error: 'Ukuran foto/tanda tangan terlalu besar (maks 1,5 MB).' }, { status: 400 });
+    }
 
     const rows = (await supa.select('purchase_orders', `id=eq.${encodeURIComponent(id)}&select=*&limit=1`)) || [];
     const poRow = rows[0];
@@ -153,6 +168,9 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
         quantity,
         warehouse_name: warehouseName,
         trans_date: body.trans_date ? String(body.trans_date).slice(0, 10) : null,
+        delivery_note_no: deliveryNoteNo,
+        delivery_note_photo: deliveryNotePhoto,
+        receiver_signature: receiverSignature,
         notes: body.notes ? String(body.notes).trim() : '',
       },
       actorId: auth.profile.id,

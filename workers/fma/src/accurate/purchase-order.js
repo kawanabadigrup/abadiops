@@ -219,16 +219,20 @@ export function buildReceiveItemFromPoPayload({
   quantity,
   warehouseName,
   transDate,
+  deliveryNoteNo,
   description,
   riNumber,
   projectNo,
   branchName,
 }) {
+  const sj = String(deliveryNoteNo || '').trim();
+  const defaultDesc = sj
+    ? `Receive PO ${poNumber} · SJ ${sj} (${quantity} L)`
+    : `Receive PO ${poNumber} (${quantity} L)`;
   const form = {
     vendorNo: String(vendorNo || '').trim(),
     transDate: formatWibDate(transDate || Date.now()),
-    receiveItemNumber: String(riNumber || ''),
-    description: String(description || `Receive PO ${poNumber} (${quantity} L)`).trim(),
+    description: String(description || defaultDesc).trim(),
     'detailItem[0].itemNo': String(itemNo || '100001'),
     'detailItem[0].quantity': String(quantity),
     'detailItem[0].warehouseName': String(warehouseName || 'BUPR'),
@@ -237,7 +241,9 @@ export function buildReceiveItemFromPoPayload({
   if (riNumber) {
     form.number = String(riNumber);
   }
-  delete form.receiveItemNumber;
+  if (sj) {
+    form.receiveNumber = sj;
+  }
   if (projectNo) {
     form['detailItem[0].projectNo'] = String(projectNo);
   }
@@ -320,7 +326,8 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
     quantity,
     warehouseName,
     transDate: `${transDateIso}T05:00:00Z`,
-    description: input.notes || `Receive PO ${poRow.po_number} (${quantity} L)`,
+    deliveryNoteNo: input.delivery_note_no || '',
+    description: input.notes || '',
     riNumber,
     projectNo: settings?.project_no || '',
     branchName: settings?.branch_name || '',
@@ -333,6 +340,14 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
 
   const riId = saved?.r?.id ?? saved?.d?.id ?? `lma-${riNumber}`;
   const savedRiNo = saved?.r?.number ?? saved?.d?.number ?? riNumber;
+  const receivedAtIso = new Date().toISOString();
+  const receiveProof = {
+    delivery_note_no: String(input.delivery_note_no || '').trim(),
+    delivery_note_photo: String(input.delivery_note_photo || ''),
+    receiver_signature: String(input.receiver_signature || ''),
+    notes: String(input.notes || '').trim(),
+    received_at: receivedAtIso,
+  };
 
   // Langsung masukkan ke fma.fuel_receipts agar stok LMA langsung bertambah tanpa menunggu cron RI
   await supa.rpc('worker_upsert_receipts', {
@@ -346,11 +361,12 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
         item_no: itemNo,
         qty_liter: quantity,
         status: 'DITERIMA',
-        last_update: new Date().toISOString(),
+        last_update: receivedAtIso,
         raw_payload: {
           po_number: poRow.po_number,
           source: 'lma_receive_po',
-          notes: input.notes || '',
+          notes: receiveProof.notes,
+          receive_proof: receiveProof,
         },
       },
     ],
@@ -383,15 +399,17 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
     }
   }
 
+  const prevRaw = poRow.raw_payload && typeof poRow.raw_payload === 'object' ? poRow.raw_payload : {};
   const [updatedPo] =
     (await supa.update('purchase_orders', `id=eq.${encodeURIComponent(poRow.id)}`, {
       qty_received: nextQtyReceived,
       status: nextStatus,
       status_name: nextStatusName,
-      last_received_at: new Date().toISOString(),
+      last_received_at: receivedAtIso,
       last_received_by: actorId || null,
       last_ri_no: String(savedRiNo),
-      updated_at: new Date().toISOString(),
+      raw_payload: { ...prevRaw, receive_proof: receiveProof },
+      updated_at: receivedAtIso,
     })) || [];
 
   // Segarkan snapshot stok Accurate langsung agar K4 langsung cocok
