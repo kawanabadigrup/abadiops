@@ -46,6 +46,7 @@ export function K4bReceivePo({
   const [vendors, setVendors] = useState<ApiVendorRef[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [filter, setFilter] = useState<StatusFilter>('open');
   const [query, setQuery] = useState('');
 
@@ -91,13 +92,18 @@ export function K4bReceivePo({
 
   const handleSync = async () => {
     setSyncing(true);
+    setSyncNotice(null);
     try {
       const res = await apiSyncPurchaseOrders();
       setRows(res.purchase_orders || []);
       setVendors(res.vendors || []);
-      onNotify(`Sinkron PO selesai: ${res.summary.solarFound} PO solar ditemukan dari ${res.summary.checked} PO Accurate.`);
+      const msg = `Sinkron PO selesai: ${res.summary.solarFound} PO solar ditemukan dari ${res.summary.checked} PO Accurate terbaru.`;
+      setSyncNotice({ kind: 'info', text: msg });
+      onNotify(msg);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal menarik daftar PO dari Accurate.');
+      const msg = err instanceof Error ? err.message : 'Gagal menarik daftar PO dari Accurate.';
+      setSyncNotice({ kind: 'error', text: msg });
+      onNotify(msg);
     } finally {
       setSyncing(false);
     }
@@ -225,6 +231,23 @@ export function K4bReceivePo({
           )}
         </div>
       </div>
+
+      {/* Banner Status / Error Sinkron */}
+      {syncNotice && (
+        <div
+          className="card"
+          style={{
+            padding: '10px 14px',
+            fontSize: 13,
+            fontWeight: 700,
+            background: syncNotice.kind === 'error' ? '#FEF2F2' : '#EFF6FF',
+            color: syncNotice.kind === 'error' ? '#991B1B' : '#1E3A8A',
+            borderColor: syncNotice.kind === 'error' ? '#FECACA' : '#BFDBFE',
+          }}
+        >
+          {syncNotice.text}
+        </div>
+      )}
 
       {/* Filter & Pencarian */}
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: 12 }}>

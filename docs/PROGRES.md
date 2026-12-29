@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — batasi subrequest sync PO solar & tampilkan banner hasil/error di UI
+- Berubah:
+  1. `workers/fma/src/accurate/purchase-order.js`: turunkan default `pageSize` `syncSolarPurchaseOrders` dari `50` ke `25` agar total subrequest per klik **Segarkan PO** aman di bawah batas 50 Cloudflare Workers.
+  2. `workers/fma/src/routes/purchase-orders.js`: pada `POST /api/purchase-orders/sync`, tarik `/vendor/list.do` langsung (tanpa `syncAccurateRefs()` penuh yang menambah subrequest departemen & gudang).
+  3. `pwa/fma/src/desktop/K4bReceivePo.tsx`: tampilkan banner hasil/error sinkron PO langsung di atas daftar PO agar mudah terbaca.
+- Verifikasi & Deploy: `node --check` 2/2 OK; `workers/fma` 17/17 lulus; `pwa/fma` `tsc` + build OK; `abadiops-fma` Version ID `e0bede1c-e77a-410d-adac-6e8d525d5efc`; `https://lma.abadiops.com/api/sehat` → **200** JSON.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — fitur PO & Receive Solar (Opsi B: tarik PO solar + buat PO + Receive Item terikat PO)
 - Berubah:
   1. `db/fma/005_purchase_orders.sql` (sudah dijalankan ke Supabase Gedung 1): perluas `fma.accurate_refs` untuk `vendor`, tambah sequence `fma.po_number_seq` & `fma.ri_number_seq`, tabel `fma.purchase_orders` (RLS khusus `pengawas_fuel` & `admin`), serta RPC `next_lma_po_seq`, `next_lma_ri_seq`, dan `worker_upsert_purchase_orders`.

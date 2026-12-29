@@ -112,7 +112,7 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
   };
 }
 
-export async function syncSolarPurchaseOrders({ supa, accurate, settings, pageSize = 50 }) {
+export async function syncSolarPurchaseOrders({ supa, accurate, settings, pageSize = 25 }) {
   const itemNo = settings?.item_no || '100001';
   const listRes = await accurate.callApi('/purchase-order/list.do', {
     method: 'GET',

@@ -11,7 +11,6 @@ import {
   receiveSolarPurchaseOrder,
   syncSolarPurchaseOrders,
 } from '../accurate/purchase-order.js';
-import { syncAccurateRefs } from '../accurate/stock-refs.js';
 
 export async function handlePurchaseOrders(request, env, { supa, accurate }) {
   const url = new URL(request.url);
@@ -42,9 +41,21 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
     const settings = ctx?.settings || {};
     const summary = await syncSolarPurchaseOrders({ supa, accurate, settings });
     try {
-      await syncAccurateRefs({ supa, accurate });
+      const vendorRes = await accurate.callApi('/vendor/list.do', {
+        method: 'GET',
+        query: { fields: 'id,name,vendorNo', 'sp.pageSize': '200' },
+      });
+      const vendorItems = (Array.isArray(vendorRes?.d) ? vendorRes.d : [])
+        .map((v) => ({
+          name: String(v.name || ''),
+          code: String(v.vendorNo || v.no || v.id || ''),
+        }))
+        .filter((v) => v.name);
+      if (vendorItems.length > 0) {
+        await supa.rpc('worker_save_refs', { p_ref_type: 'vendor', p_items: vendorItems });
+      }
     } catch {
-      // Non-fatal
+      // Non-fatal: scope vendor_view mungkin belum diaktifkan di token Accurate
     }
     const [pos, vendors] = await Promise.all([
       supa.select('purchase_orders', 'select=*&order=trans_date.desc,po_number.desc&limit=200'),
