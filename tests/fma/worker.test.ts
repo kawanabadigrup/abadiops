@@ -11,6 +11,13 @@ import {
   processIaQueue,
 } from '../../workers/fma/src/accurate/item-adjustment.js';
 import { reconcileRecentReceipts, syncReceiveItems } from '../../workers/fma/src/accurate/receive-item.js';
+import {
+  buildCreatePoPayload,
+  buildReceiveItemFromPoPayload,
+  extractSolarPoFromDetail,
+  formatPoNumber,
+  formatRiNumber,
+} from '../../workers/fma/src/accurate/purchase-order.js';
 import { syncStockSnapshots } from '../../workers/fma/src/accurate/stock-refs.js';
 import { createWorkerHandler, getWibClock } from '../../workers/fma/src/index.js';
 
@@ -685,6 +692,113 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/settings', { headers }), TEST_ENV)).status).toBe(403);
     expect((await handler.fetch(new Request('https://fma.abadiops.com/api/receipts', { headers }), TEST_ENV)).status).toBe(403);
     expect((await handler.fetch(new Request('https://fma.abadiops.com/api/admin/sync-logs', { headers }), TEST_ENV)).status).toBe(403);
+  });
+
+  it('menyaring hanya PO Solar, memformat nomor PO/RI LMA, dan menjaga RBAC /api/purchase-orders', async () => {
+    expect(formatPoNumber('LMA - FUEL - ', 1, '2026-12-29T05:00:00Z')).toBe('LMA - FUEL - PO.2026.12.00001');
+    expect(formatRiNumber('LMA - FUEL - ', 7, '2026-12-29T05:00:00Z')).toBe('LMA - FUEL - RI.2026.12.00007');
+
+    // PO non-solar (mis. tiang listrik) harus disaring keluar -> null
+    expect(
+      extractSolarPoFromDetail(
+        {
+          d: {
+            id: 10,
+            number: 'PO.SKA.2026.12.00053',
+            transDate: '23/12/2026',
+            statusName: 'Processed',
+            vendor: { vendorNo: 'V-01', name: 'CV Electric' },
+            detailItem: [{ item: { no: '999999' }, quantity: 5 }],
+          },
+        },
+        '100001'
+      )
+    ).toBeNull();
+
+    // PO solar (item 100001) harus lolos & dihitung sisa terimanya
+    const solarPo = extractSolarPoFromDetail(
+      {
+        d: {
+          id: 44,
+          number: 'PO.SKA.2026.12.00044',
+          transDate: '12/12/2026',
+          statusName: 'Partially Processed',
+          description: 'Pembelian Fuel 10kl BUPR',
+          vendor: { vendorNo: 'V-02', name: 'PT Global Arta Borneo' },
+          totalAmount: 225150000,
+          detailItem: [
+            { item: { no: '100001' }, quantity: 10000, deliveredQuantity: 4000, unitPrice: 22515 },
+            { item: { no: 'JASA-01' }, quantity: 1 },
+          ],
+        },
+      },
+      '100001'
+    );
+    expect(solarPo).toMatchObject({
+      accurate_po_id: '44',
+      po_number: 'PO.SKA.2026.12.00044',
+      trans_date: '2026-12-12',
+      vendor_no: 'V-02',
+      vendor_name: 'PT Global Arta Borneo',
+      item_no: '100001',
+      qty_ordered: 10000,
+      qty_received: 4000,
+      status: 'PARTIAL',
+    });
+
+    const poForm = buildCreatePoPayload({
+      vendorNo: 'V-02',
+      itemNo: '100001',
+      quantity: 10000,
+      unitPrice: 20000,
+      transDate: '2026-12-29T05:00:00Z',
+      description: 'Pembelian Fuel 10.000 L',
+      poNumber: 'LMA - FUEL - PO.2026.12.00001',
+      projectNo: 'BUPR',
+    });
+    expect(poForm.number).toBe('LMA - FUEL - PO.2026.12.00001');
+    expect(poForm['detailItem[0].itemNo']).toBe('100001');
+    expect(poForm['detailItem[0].quantity']).toBe('10000');
+
+    const riForm = buildReceiveItemFromPoPayload({
+      vendorNo: 'V-02',
+      poNumber: 'PO.SKA.2026.12.00044',
+      itemNo: '100001',
+      quantity: 6000,
+      warehouseName: 'BUPR',
+      transDate: '2026-12-29T05:00:00Z',
+      riNumber: 'LMA - FUEL - RI.2026.12.00001',
+    });
+    expect(riForm.number).toBe('LMA - FUEL - RI.2026.12.00001');
+    expect(riForm['detailItem[0].purchaseOrderNumber']).toBe('PO.SKA.2026.12.00044');
+    expect(riForm['detailItem[0].warehouseName']).toBe('BUPR');
+    expect(riForm['detailItem[0].quantity']).toBe('6000');
+
+    // RBAC endpoint /api/purchase-orders
+    let currentRole = 'fuelman';
+    const mockSupa = {
+      async authGetUser() {
+        return { id: 'u-1' };
+      },
+      async select(table: string) {
+        if (table === 'profiles') return [{ id: 'u-1', username: 'user1', role: currentRole, is_active: true }];
+        if (table === 'purchase_orders') return [{ id: 'po-1', po_number: 'PO.SKA.2026.12.00044', status: 'WAITING' }];
+        return [];
+      },
+    };
+    const handler = createWorkerHandler({ supa: mockSupa });
+    const headers = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
+
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', { headers }), TEST_ENV)).status).toBe(403);
+
+    currentRole = 'pengawas_fuel';
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', { headers }), TEST_ENV)).status).toBe(200);
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', {
+      method: 'POST', headers, body: JSON.stringify({ vendor_no: 'V-02', quantity: 1000 }),
+    }), TEST_ENV)).status).toBe(403);
+
+    currentRole = 'admin';
+    expect((await handler.fetch(new Request('https://lma.abadiops.com/api/purchase-orders', { headers }), TEST_ENV)).status).toBe(200);
   });
 
   it('tidak ada kredensial Accurate/Supabase yang di-hardcode di workers/fma/src', () => {

@@ -749,3 +749,80 @@ export async function apiAccurateImportReadOnly(): Promise<{
     method: 'POST',
   });
 }
+
+export interface ApiVendorRef {
+  ref_name: string;
+  ref_code: string | null;
+}
+
+export interface ApiPurchaseOrder {
+  id: string;
+  accurate_po_id: string | null;
+  po_number: string;
+  trans_date: string;
+  vendor_no: string;
+  vendor_name: string;
+  description: string;
+  item_no: string;
+  qty_ordered: number | string;
+  qty_received: number | string;
+  unit_price: number | string | null;
+  total_amount: number | string | null;
+  status: 'WAITING' | 'PARTIAL' | 'PROCESSED' | 'CANCELLED';
+  status_name: string;
+  source: 'accurate' | 'lma';
+  last_received_at: string | null;
+  last_ri_no: string | null;
+}
+
+export async function apiListPurchaseOrders(): Promise<{
+  ok: true;
+  purchase_orders: ApiPurchaseOrder[];
+  vendors: ApiVendorRef[];
+}> {
+  return apiFetch('/api/purchase-orders');
+}
+
+export async function apiSyncPurchaseOrders(): Promise<{
+  ok: true;
+  summary: { checked: number; solarFound: number; upserted: number };
+  purchase_orders: ApiPurchaseOrder[];
+  vendors: ApiVendorRef[];
+}> {
+  return apiFetch('/api/purchase-orders/sync', { method: 'POST' });
+}
+
+export async function apiCreatePurchaseOrder(input: {
+  vendor_no: string;
+  vendor_name?: string;
+  quantity: number;
+  unit_price?: number | null;
+  trans_date?: string;
+  description?: string;
+}): Promise<{ ok: true; purchase_order: ApiPurchaseOrder }> {
+  return apiFetch('/api/purchase-orders', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function apiReceivePurchaseOrder(
+  poId: string,
+  input: {
+    po_number: string;
+    quantity: number;
+    warehouse_id?: string;
+    warehouse_name?: string;
+    trans_date?: string;
+    notes?: string;
+  }
+): Promise<{
+  ok: true;
+  purchase_order: ApiPurchaseOrder;
+  receive_item: { ri_id: string; ri_no: string; quantity: number; warehouse_name: string; trans_date: string };
+}> {
+  return apiFetch(`/api/purchase-orders/${encodeURIComponent(poId)}/receive`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}

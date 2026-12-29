@@ -18,7 +18,7 @@
  * ============================================================================
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, CheckCircle2, ClipboardCheck, Fuel, History, LayoutDashboard, Monitor, Settings, X } from 'lucide-react';
+import { BarChart3, CheckCircle2, ClipboardCheck, Fuel, History, LayoutDashboard, Monitor, PackageCheck, Settings, X } from 'lucide-react';
 import {
   apiApproveIssue,
   apiBulkApprove,
@@ -67,6 +67,7 @@ import { L9Approval } from './screens/L9Approval';
 import { L10PeriksaKoreksi } from './screens/L10PeriksaKoreksi';
 import { L11Admin } from './screens/L11Admin';
 import { DesktopShell } from './desktop/DesktopShell';
+import { K4bReceivePo } from './desktop/K4bReceivePo';
 import { useDeviceMode } from './hooks/useDeviceMode';
 import type {
   FuelIssueDraft,
@@ -77,7 +78,7 @@ import type {
   UserProfile,
 } from './types/fma';
 
-type NavTab = 'beranda' | 'isi' | 'approval' | 'riwayat' | 'monitor' | 'admin';
+type NavTab = 'beranda' | 'isi' | 'approval' | 'receive' | 'riwayat' | 'monitor' | 'admin';
 
 function adjustWarehouseStocks(
   warehouses: FuelWarehouse[],
@@ -752,6 +753,15 @@ export function App() {
             onBulkApprove={handleBulkApprove}
             onOpenReview={(id) => setReviewIssueId(id)}
           />
+        ) : activeTab === 'receive' && isSupervisorFuel ? (
+          <K4bReceivePo
+            apiLive={apiLive}
+            isAdmin={user.role === 'admin'}
+            warehouses={warehouses}
+            onRefreshLive={refreshLiveData}
+            onNotify={showToast}
+            compact
+          />
         ) : activeTab === 'riwayat' ? (
           <L5Riwayat
             issues={issues}
@@ -786,11 +796,11 @@ export function App() {
         style={{
           gridTemplateColumns:
             user.role === 'admin'
-              ? 'repeat(5, 1fr)'
+              ? 'repeat(6, 1fr)'
               : isSupervisorFuel && canFillFuel
-                ? 'repeat(5, 1fr)'
+                ? 'repeat(6, 1fr)'
                 : isSupervisorFuel
-                  ? 'repeat(4, 1fr)'
+                  ? 'repeat(5, 1fr)'
                   : 'repeat(3, 1fr)',
         }}
       >
@@ -825,6 +835,17 @@ export function App() {
             <ClipboardCheck size={20} />
             <span>Approval</span>
             {waitingApprovalCount > 0 && <span className="nav-badge">{waitingApprovalCount}</span>}
+          </button>
+        )}
+
+        {isSupervisorFuel && (
+          <button
+            type="button"
+            className={`bottom-nav-btn ${activeTab === 'receive' && !detailIssue && !reviewIssue ? 'active' : ''}`}
+            onClick={() => navigateTab('receive')}
+          >
+            <PackageCheck size={20} />
+            <span>Receive</span>
           </button>
         )}
 

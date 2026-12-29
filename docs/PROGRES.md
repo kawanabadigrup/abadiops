@@ -12,6 +12,17 @@ Formatnya:
 
 ---
 
+### 2026-12-29 · Raka (+ Antigravity) · fma — fitur PO & Receive Solar (Opsi B: tarik PO solar + buat PO + Receive Item terikat PO)
+- Berubah:
+  1. `db/fma/005_purchase_orders.sql` (sudah dijalankan ke Supabase Gedung 1): perluas `fma.accurate_refs` untuk `vendor`, tambah sequence `fma.po_number_seq` & `fma.ri_number_seq`, tabel `fma.purchase_orders` (RLS khusus `pengawas_fuel` & `admin`), serta RPC `next_lma_po_seq`, `next_lma_ri_seq`, dan `worker_upsert_purchase_orders`.
+  2. `workers/fma/src/accurate/stock-refs.js`: tarik `/vendor/list.do` saat refresh referensi (non-fatal jika scope belum aktif).
+  3. `workers/fma/src/accurate/purchase-order.js`: saring hanya PO barang solar (`item_no = 100001`), format nomor `LMA - FUEL - PO.YYYY.MM.NNNNN` & `LMA - FUEL - RI.YYYY.MM.NNNNN`, buat PO (`/purchase-order/save.do`), dan Receive Item terikat `purchaseOrderNumber` (`/receive-item/save.do`) yang langsung upsert `fma.fuel_receipts` dan refresh snapshot stok.
+  4. `workers/fma/src/routes/purchase-orders.js` & `workers/fma/src/index.js`: endpoint `GET /api/purchase-orders`, `POST /api/purchase-orders/sync`, `POST /api/purchase-orders` (`admin`), `POST /api/purchase-orders/:id/receive` (`pengawas_fuel`, `admin`).
+  5. `pwa/fma/src/api/fmaApi.ts`, `pwa/fma/src/desktop/K4bReceivePo.tsx`, `pwa/fma/src/desktop/DesktopShell.tsx`, `pwa/fma/src/App.tsx`: menu **PO & Receive** di Desktop & tab **Receive** di HP Lapangan untuk `pengawas_fuel` & `admin` (tombol **+ Buat PO Solar** khusus `admin`).
+  6. `tests/fma/worker.test.ts`: tambah uji filter PO solar, format nomor PO/RI, payload PO/RI, dan RBAC `/api/purchase-orders`.
+- Verifikasi & Deploy: `node --check` 4/4 OK; `workers/fma` `npm test` 17/17 lulus; `pwa/fma` `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm test` 22/22 lulus, `npm run build` OK; `abadiops-fma` Version ID `dd0f6ae8-6a1c-4f22-bcdd-a42af3904515`; `https://lma.abadiops.com/api/sehat` → **200** JSON.
+- Belum selesai / berikutnya: klik **Segarkan PO** di menu **PO & Receive** pada aplikasi live untuk memastikan scope token Accurate (`purchase_order_view`, `purchase_order_save`, `receive_item_save`, `vendor_view`) sudah aktif; jika ada scope yang ditolak Accurate (401/403), aktifkan izinnya di Accurate Developer.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — ubah format nomor IA Accurate menjadi `LMA - FUEL - IA.YYYY.MM.NNNNN`
 - Berubah:
   1. `workers/fma/src/accurate/item-adjustment.js`: tambahkan `formatWibYearMonth()` & `extractIaSequence()`, perbarui `formatIaNumber()` menjadi format `LMA - FUEL - IA.YYYY.MM.NNNNN` (tanggal WIB + nomor urut 5 digit dari `issue.code`), teruskan `filled_at` dari `buildItemAdjustmentPayload()`, dan cocokkan `expectedNumber` pada lookup anti-dobel `findExistingIaByCode()`.

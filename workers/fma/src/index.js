@@ -51,6 +51,7 @@ import {
 } from './routes/admin-master.js';
 import { handleAuthLogin, handleAuthRefresh, handleGetMe } from './routes/auth.js';
 import { handleIssues } from './routes/issues.js';
+import { handlePurchaseOrders } from './routes/purchase-orders.js';
 import {
   handleDashboard,
   handleGetReceipts,
@@ -208,6 +209,9 @@ export function createWorkerHandler(deps = {}) {
           }
           if (request.method === 'GET' && url.pathname === '/api/receipts') {
             return withCors(await handleGetReceipts(request, env, clients));
+          }
+          if (url.pathname === '/api/purchase-orders' || url.pathname.startsWith('/api/purchase-orders/')) {
+            return withCors(await handlePurchaseOrders(request, env, clients));
           }
           if (url.pathname === '/api/issues' || url.pathname.startsWith('/api/issues/')) {
             return withCors(await handleIssues(request, env, clients));

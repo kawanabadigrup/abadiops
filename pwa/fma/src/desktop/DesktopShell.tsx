@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  PackageCheck,
   Settings,
   Smartphone,
   Truck,
@@ -36,6 +37,7 @@ import { K1Dasbor } from './K1Dasbor';
 import { K2LaporanUnit } from './K2LaporanUnit';
 import { K3Transaksi } from './K3Transaksi';
 import { K4StokRi } from './K4StokRi';
+import { K4bReceivePo } from './K4bReceivePo';
 import { K5MasterUnit } from './K5MasterUnit';
 import { K6Gudang } from './K6Gudang';
 import { K7Pengguna } from './K7Pengguna';
@@ -46,6 +48,7 @@ type DesktopPage =
   | 'k2'
   | 'k3'
   | 'k4'
+  | 'k4po'
   | 'k5'
   | 'k6'
   | 'k7'
@@ -132,6 +135,7 @@ export function DesktopShell(props: DesktopShellProps) {
             group: 'OPERASIONAL',
           },
           { id: 'k4', label: 'K4 · Stok & RI', icon: <Package size={17} />, group: 'OPERASIONAL' },
+          { id: 'k4po', label: 'PO & Receive', icon: <PackageCheck size={17} />, group: 'OPERASIONAL' },
           ...(isAdmin
             ? [
                 { id: 'k5' as DesktopPage, label: 'K5 · Master Unit', icon: <Truck size={17} />, group: 'MASTER & SISTEM' },
@@ -299,6 +303,15 @@ export function DesktopShell(props: DesktopShellProps) {
             isAdmin={isAdmin}
             warehouses={warehouses}
             issues={issues}
+            onNotify={props.onNotify}
+          />
+        )}
+        {!(props.isLoading && warehouses.length === 0) && page === 'k4po' && isSupervisorFuel && (
+          <K4bReceivePo
+            apiLive={apiLive}
+            isAdmin={isAdmin}
+            warehouses={warehouses}
+            onRefreshLive={props.onRefreshLive}
             onNotify={props.onNotify}
           />
         )}

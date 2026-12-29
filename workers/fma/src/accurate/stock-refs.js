@@ -75,5 +75,24 @@ export async function syncAccurateRefs({ supa, accurate }) {
   await supa.rpc('worker_save_refs', { p_ref_type: 'department', p_items: depts });
   await supa.rpc('worker_save_refs', { p_ref_type: 'warehouse', p_items: whs });
 
-  return { departments: depts, warehouses: whs };
+  let vendors = [];
+  try {
+    const vendorRes = await accurate.callApi('/vendor/list.do', {
+      method: 'GET',
+      query: { fields: 'id,name,vendorNo', 'sp.pageSize': '200' },
+    });
+    vendors = (Array.isArray(vendorRes?.d) ? vendorRes.d : [])
+      .map((v) => ({
+        name: String(v.name || ''),
+        code: String(v.vendorNo || v.no || v.id || ''),
+      }))
+      .filter((v) => v.name);
+    if (vendors.length > 0) {
+      await supa.rpc('worker_save_refs', { p_ref_type: 'vendor', p_items: vendors });
+    }
+  } catch {
+    // Non-fatal: scope vendor_view mungkin belum diaktifkan di token Accurate
+  }
+
+  return { departments: depts, warehouses: whs, vendors };
 }
