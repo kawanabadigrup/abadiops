@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * KONTEKS HANDOVER — Frontend PWA LMA (Logistic & Management App)
+ * KONTEKS HANDOVER — Frontend PWA LMA (Logistic Management App)
  * ============================================================================
  * Alur kerja aplikasi (offline-first):
  *   1. Data lapangan dicatat ke IndexedDB outbox (src/db/fmaDb.ts) lebih dulu

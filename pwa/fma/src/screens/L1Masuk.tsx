@@ -41,7 +41,7 @@ export function L1Masuk({
           <AppLogo size={64} />
         </div>
         <div className="font-plate" style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: '0.03em', lineHeight: 1.2 }}>
-          Logistic &amp; Management App
+          Logistic Management App
         </div>
         <div style={{ fontSize: 13, color: '#CBD5E1', fontWeight: 600, marginTop: 4 }}>
           Site BUPR

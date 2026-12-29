@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * KONTEKS HANDOVER — LMA (Logistic & Management App, lma.abadiops.com)
+ * KONTEKS HANDOVER — LMA (Logistic Management App, lma.abadiops.com)
  * ============================================================================
  * Arsitektur end-to-end:
  *   PWA Offline-first (pwa/fma/dist) -> Cloudflare Worker (abadiops-fma)

@@ -159,7 +159,7 @@ export function DesktopShell(props: DesktopShellProps) {
             <AppLogo size={40} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: '0.01em', lineHeight: 1.2 }}>
-                Logistic &amp; Management App
+                Logistic Management App
               </div>
               <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600, marginTop: 2 }}>Site BUPR · Desktop</div>
             </div>

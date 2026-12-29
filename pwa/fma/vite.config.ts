@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Logistic & Management App',
+        name: 'Logistic Management App',
         short_name: 'LMA',
         description: 'Pencatatan pengisian solar unit tambang offline-first',
         theme_color: '#0F294A',

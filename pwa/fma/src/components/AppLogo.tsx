@@ -20,7 +20,7 @@ export function AppLogo({ size = 40 }: AppLogoProps) {
         flexShrink: 0,
         filter: 'drop-shadow(0 4px 10px rgba(11, 31, 58, 0.18))',
       }}
-      aria-label="Logo Logistic & Management App"
+      aria-label="Logo Logistic Management App"
     >
       <defs>
         <linearGradient id={bgId} x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
