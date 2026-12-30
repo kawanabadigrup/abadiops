@@ -28,6 +28,19 @@ Formatnya:
     - `abadiops-sum` (`sum.abadiops.com`): `8c10ee4e-084d-415e-b326-64856acb38a2`
 - Belum selesai / berikutnya: verifikasi visual langsung di `kmbprojek.abadiops.com/web?page=mechanic` (badge `⏱️ X jam (N WO)`, dropdown periode payroll, dan menu `Teknis`/`Koreksi HM`/`Koreksi KM` sudah hilang).
 
+### 2026-12-30 · Raka (+ Antigravity) · bersama — sembunyikan menu Teknis, Koreksi HM, dan Koreksi KM di halaman Monitoring MAR Web
+- Akar masalah: pada template `MechanicDashboard` (Monitoring, `?page=mechanic`) di `kmb`, `kmbprojek`, dan `kmbbupr`, tautan `<a class="nav-link">` berada langsung di dalam `<nav class="navbar">` tanpa pembungkus `<div class="nav-menu">`, sehingga selector CSS `.nav-menu a[...]` sebelumnya tidak cocok.
+- Berubah:
+  1. `workers/bersama/gas-web.js`: perluas aturan CSS di `CSS_RESPONSIF_WEB` agar menarget `.navbar a[...]` sekaligus `.nav-menu a[...]` untuk `?page=teknis`, `&page=teknis`, `?page=hm`, `&page=hm`, `?page=km`, dan `&page=km` (`display:none!important`).
+  2. `tests/monitoringJam.test.ts`: tambahkan unit test `sisipkanKeHtml()` untuk HTML Monitoring (`.navbar` tanpa `.nav-menu`).
+- Verifikasi: `node --check workers/bersama/gas-web.js` OK; `vitest` (`kmbUiProjek.test.ts`, `sumUiApproval.test.ts`, `monitoringJam.test.ts`) **14/14 lulus**; `wrangler deploy --dry-run` keempat Worker MAR lulus.
+- Deploy & cek `/api/sehat` HTTP 200 semua (dari akar repo memakai `-c` agar token `.env` terbaca):
+  - `abadiops-porject-kmb`: `3e22fe3e-bf0c-4ef5-bb5f-b5c69743c9da` (`kmbprojek.abadiops.com` → **200**)
+  - `abadiops-kmb`: `75d04a16-079d-4baf-b583-5ab7c5ab13f2` (`kmbtra.abadiops.com` → **200**)
+  - `abadiops-kmbbupr`: `3a15bfcc-30c9-47ac-bcca-6509c4cc5e7b` (`kmbbupr.abadiops.com` → **200**)
+  - `abadiops-sum`: `c09b59dd-04d0-42ad-ac4a-e86d45024c65` (`sum.abadiops.com` → **200**)
+- Belum selesai / berikutnya: verifikasi visual di halaman Monitoring MAR Web (`?page=mechanic`) bahwa `Teknis`, `Koreksi HM`, dan `Koreksi KM` sudah tersembunyi.
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — wajibkan surat jalan, foto kamera, dan tanda tangan sebelum Receive Solar
 - Berubah:
   1. `pwa/fma/src/components/SignaturePad.tsx`: komponen canvas tanda tangan (Pointer Events, dukungan HP & desktop) + helper `compressImageFile()` untuk kompres foto surat jalan ke JPEG ringan.
