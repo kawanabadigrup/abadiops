@@ -88,6 +88,16 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
       ? po.transDate.slice(0, 10)
       : new Date().toISOString().slice(0, 10));
 
+  const allItems = lines.map((l) => {
+    const no = String(l?.item?.no || l?.itemNo || '');
+    return {
+      item_no: no,
+      item_name: String(l?.item?.name || l?.detailName || no || '-'),
+      quantity: Number(l?.quantity || 0),
+      unit_name: String(l?.itemUnit?.name || l?.unitName || l?.item?.unit1?.name || 'PCS'),
+    };
+  });
+
   return {
     accurate_po_id: po.id ? String(po.id) : null,
     po_number: String(po.number || ''),
@@ -108,6 +118,7 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
       number: po.number,
       statusName,
       detailCount: solarLines.length,
+      items: allItems,
     },
   };
 }
@@ -346,6 +357,7 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
     delivery_note_photo: String(input.delivery_note_photo || ''),
     receiver_signature: String(input.receiver_signature || ''),
     received_by_name: String(input.received_by_name || '').trim(),
+    warehouse_name: warehouseName,
     notes: String(input.notes || '').trim(),
     received_at: receivedAtIso,
   };

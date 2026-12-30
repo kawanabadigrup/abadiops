@@ -139,7 +139,7 @@ BEGIN
       total_amount = COALESCE(EXCLUDED.total_amount, fma.purchase_orders.total_amount),
       status = EXCLUDED.status,
       status_name = EXCLUDED.status_name,
-      raw_payload = EXCLUDED.raw_payload,
+      raw_payload = COALESCE(fma.purchase_orders.raw_payload, '{}'::jsonb) || COALESCE(EXCLUDED.raw_payload, '{}'::jsonb),
       updated_at = now();
 
     v_count := v_count + 1;

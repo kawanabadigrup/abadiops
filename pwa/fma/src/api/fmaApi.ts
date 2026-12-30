@@ -755,11 +755,19 @@ export interface ApiVendorRef {
   ref_code: string | null;
 }
 
+export interface ApiPoLineItem {
+  item_no: string;
+  item_name: string;
+  quantity: number;
+  unit_name: string;
+}
+
 export interface ApiReceiveProof {
   delivery_note_no?: string;
   delivery_note_photo?: string;
   receiver_signature?: string;
   received_by_name?: string;
+  warehouse_name?: string;
   notes?: string;
   received_at?: string;
 }
@@ -782,7 +790,7 @@ export interface ApiPurchaseOrder {
   source: 'accurate' | 'lma';
   last_received_at: string | null;
   last_ri_no: string | null;
-  raw_payload?: { receive_proof?: ApiReceiveProof } & Record<string, unknown>;
+  raw_payload?: { receive_proof?: ApiReceiveProof; items?: ApiPoLineItem[] } & Record<string, unknown>;
 }
 
 export async function apiListPurchaseOrders(): Promise<{

@@ -728,8 +728,9 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
           vendor: { vendorNo: 'V-02', name: 'PT Global Arta Borneo' },
           totalAmount: 225150000,
           detailItem: [
-            { item: { no: '100001' }, quantity: 10000, deliveredQuantity: 4000, unitPrice: 22515 },
-            { item: { no: 'JASA-01' }, quantity: 1 },
+            { item: { no: '100001', name: 'Fuel (site)' }, itemUnit: { name: 'PCS' }, quantity: 10000, deliveredQuantity: 4000, unitPrice: 22515 },
+            { item: { no: 'PBBKB', name: 'PBBKB' }, itemUnit: { name: 'PCS' }, quantity: 10000 },
+            { item: { no: 'OAT', name: 'OAT' }, itemUnit: { name: 'LTR' }, quantity: 10000 },
           ],
         },
       },
@@ -746,6 +747,11 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       qty_received: 4000,
       status: 'PARTIAL',
     });
+    expect(solarPo?.raw_payload.items).toEqual([
+      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'PCS' },
+      { item_no: 'PBBKB', item_name: 'PBBKB', quantity: 10000, unit_name: 'PCS' },
+      { item_no: 'OAT', item_name: 'OAT', quantity: 10000, unit_name: 'LTR' },
+    ]);
 
     const poForm = buildCreatePoPayload({
       vendorNo: 'V-02',

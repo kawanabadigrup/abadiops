@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — buat seluruh item, satuan, dan site form cetak Penerimaan Barang dinamis dari data PO
+- Berubah:
+  1. `db/fma/005_purchase_orders.sql` (sudah diperbarui di Supabase Gedung 1): ubah `worker_upsert_purchase_orders` agar merge `raw_payload` (`||`) sehingga `receive_proof` (foto SJ & TTD) tidak pernah tertimpa saat cron/`Segarkan PO` menyegarkan `items`.
+  2. `workers/fma/src/accurate/purchase-order.js`: simpan seluruh baris `detailItem` PO ke `raw_payload.items` (`item_no`, `item_name`, `quantity`, `unit_name`) dan simpan `warehouse_name` pada `receive_proof`.
+  3. `pwa/fma/src/api/fmaApi.ts` & `pwa/fma/src/components/ReceiveItemPrintForm.tsx`: render dinamis seluruh item PO (mis. `Fuel (site)`, `PBBKB`, `OAT`), nama barang asli, satuan asli, serta label `Site <warehouse_name>` baik di preview maupun output cetak A4.
+  4. `tests/fma/worker.test.ts`: tambahkan asersi `raw_payload.items` pada `extractSolarPoFromDetail`.
+- Verifikasi: `node --check` OK; `workers/fma` `npm test` 17/17 lulus; `pwa/fma` `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm test` 22/22 lulus, `npm run build` OK.
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — template cetak Penerimaan Barang PT San Kawan Abadi 1:1 dengan TTD otomatis
 - Berubah:
   1. `pwa/fma/public/logo-ska.jpg`: ekstrak logo asli PT San Kawan Abadi (32.432 byte JPEG) dari contoh PDF Accurate `receive_item_default_ska_261230120921.pdf`.

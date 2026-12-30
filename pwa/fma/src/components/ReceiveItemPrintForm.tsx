@@ -43,10 +43,32 @@ function esc(val: string): string {
 export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps) {
   const proof = po.raw_payload?.receive_proof;
   const qty = Number(po.qty_received || po.qty_ordered || 0);
+  const siteLabel = proof?.warehouse_name ? `Site ${proof.warehouse_name}` : 'Site BUPR';
   const tglDokumen = formatTanggalIndo(proof?.received_at || po.last_received_at || po.trans_date);
   const tglTtd = formatTanggalSlash(proof?.received_at || po.last_received_at || po.trans_date);
   const hasPhoto = Boolean(proof?.delivery_note_photo);
   const totalPages = hasPhoto ? 2 : 1;
+
+  const tableItems = useMemo(() => {
+    const rawItems = Array.isArray(po.raw_payload?.items) ? po.raw_payload.items : [];
+    const targetNo = String(po.item_no || '100001').toUpperCase();
+    if (rawItems.length === 0) {
+      return [
+        {
+          item_no: po.item_no || '100001',
+          item_name: 'Fuel (site)',
+          quantity: qty,
+          unit_name: 'PCS',
+        },
+      ];
+    }
+    return rawItems.map((it) => ({
+      item_no: it.item_no || '-',
+      item_name: it.item_name || it.item_no || '-',
+      quantity: String(it.item_no || '').toUpperCase() === targetNo ? qty : Number(it.quantity || 0),
+      unit_name: it.unit_name || 'PCS',
+    }));
+  }, [po.raw_payload?.items, po.item_no, qty]);
 
   const descriptionLines = useMemo(() => {
     const lines: string[] = [];
@@ -59,6 +81,17 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
   const handlePrint = () => {
     const logoUrl = `${window.location.origin}/logo-ska.jpg`;
     const descHtml = descriptionLines.map((l) => `<div>${esc(l)}</div>`).join('');
+    const itemsRowsHtml = tableItems
+      .map(
+        (it, idx) => `
+        <tr${idx === tableItems.length - 1 ? ' class="last"' : ''}>
+          <td>${esc(it.item_no)}</td>
+          <td>${esc(it.item_name)}</td>
+          <td class="num">${esc(formatRibuan(it.quantity))}</td>
+          <td>${esc(it.unit_name)}</td>
+        </tr>`
+      )
+      .join('');
     const sigHtml = proof?.receiver_signature
       ? `<img src="${proof.receiver_signature}" alt="TTD" style="max-height:76px;max-width:100%;object-fit:contain;display:block;margin:0 auto 2px;" />`
       : '';
@@ -233,7 +266,7 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
         <div class="kepada-label">Kepada</div>
         <div class="gray-box">
           <div>${esc(po.vendor_name || po.vendor_no || '-')}</div>
-          <div>Site BUPR</div>
+          <div>${esc(siteLabel)}</div>
         </div>
       </div>
       <div></div>
@@ -259,12 +292,7 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
         </tr>
       </thead>
       <tbody>
-        <tr class="last">
-          <td>${esc(po.item_no || '100001')}</td>
-          <td>Fuel (site)</td>
-          <td class="num">${esc(formatRibuan(qty))}</td>
-          <td>PCS</td>
-        </tr>
+        ${itemsRowsHtml}
       </tbody>
     </table>
 
@@ -383,7 +411,7 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
               <div style={{ fontSize: 11, fontWeight: 700, padding: '4px 0 3px' }}>Kepada</div>
               <div style={{ background: '#DFE3E8', padding: '8px 10px', fontSize: 11, lineHeight: 1.55, minHeight: 68 }}>
                 <div>{po.vendor_name || po.vendor_no || '-'}</div>
-                <div>Site BUPR</div>
+                <div>{siteLabel}</div>
               </div>
             </div>
             <div style={{ borderTop: '1.5px solid #000' }}>
@@ -425,14 +453,22 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td style={{ fontSize: 11, padding: '9px 10px 12px', borderBottom: '1.5px solid #000' }}>{po.item_no || '100001'}</td>
-                <td style={{ fontSize: 11, padding: '9px 10px 12px', borderBottom: '1.5px solid #000' }}>Fuel (site)</td>
-                <td style={{ fontSize: 11, padding: '9px 10px 12px', borderBottom: '1.5px solid #000', textAlign: 'right' }}>
-                  {formatRibuan(qty)}
-                </td>
-                <td style={{ fontSize: 11, padding: '9px 10px 12px', borderBottom: '1.5px solid #000' }}>PCS</td>
-              </tr>
+              {tableItems.map((it, idx) => {
+                const isLast = idx === tableItems.length - 1;
+                const cellStyle: React.CSSProperties = {
+                  fontSize: 11,
+                  padding: isLast ? '6px 10px 12px' : '7px 10px 3px',
+                  borderBottom: isLast ? '1.5px solid #000' : 'none',
+                };
+                return (
+                  <tr key={`${it.item_no}-${idx}`}>
+                    <td style={cellStyle}>{it.item_no}</td>
+                    <td style={cellStyle}>{it.item_name}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>{formatRibuan(it.quantity)}</td>
+                    <td style={cellStyle}>{it.unit_name}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 
