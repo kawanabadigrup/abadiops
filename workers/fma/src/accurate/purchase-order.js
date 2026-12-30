@@ -95,8 +95,11 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
       item_name: String(l?.item?.name || l?.detailName || no || '-'),
       quantity: Number(l?.quantity || 0),
       unit_name: String(l?.itemUnit?.name || l?.unitName || l?.item?.unit1?.name || 'PCS'),
+      department_name: String(l?.department?.name || l?.departmentName || ''),
     };
   });
+
+  const departmentName = String(firstLine?.department?.name || firstLine?.departmentName || '');
 
   return {
     accurate_po_id: po.id ? String(po.id) : null,
@@ -118,6 +121,7 @@ export function extractSolarPoFromDetail(detail, itemNo = '100001') {
       number: po.number,
       statusName,
       detailCount: solarLines.length,
+      department_name: departmentName,
       items: allItems,
     },
   };
@@ -229,6 +233,7 @@ export function buildReceiveItemFromPoPayload({
   itemNo,
   quantity,
   warehouseName,
+  departmentName,
   transDate,
   deliveryNoteNo,
   description,
@@ -249,6 +254,9 @@ export function buildReceiveItemFromPoPayload({
     'detailItem[0].warehouseName': String(warehouseName || 'BUPR'),
     'detailItem[0].purchaseOrderNumber': String(poNumber || ''),
   };
+  if (departmentName) {
+    form['detailItem[0].departmentName'] = String(departmentName).trim();
+  }
   if (riNumber) {
     form.number = String(riNumber);
   }
@@ -330,12 +338,54 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
   const quantity = Number(input.quantity);
   const warehouseName = String(input.warehouse_name || 'BUPR');
 
+  // Tentukan Department secara dinamis (wajib diisi pada Receive Item di Accurate):
+  // 1) input / cache raw_payload PO, 2) detail PO live dari Accurate, 3) RI terbaru di fma.fuel_receipts.
+  const cachedItems = Array.isArray(poRow.raw_payload?.items) ? poRow.raw_payload.items : [];
+  const cachedSolarLine = cachedItems.find(
+    (it) => String(it?.item_no || '').toUpperCase() === String(itemNo).toUpperCase()
+  );
+  let departmentName = String(
+    input.department_name || poRow.raw_payload?.department_name || cachedSolarLine?.department_name || ''
+  ).trim();
+
+  if (!departmentName && poRow.accurate_po_id) {
+    try {
+      const poDetail = await accurate.callApi('/purchase-order/detail.do', {
+        method: 'GET',
+        query: { id: String(poRow.accurate_po_id) },
+      });
+      const parsedPo = extractSolarPoFromDetail(poDetail, itemNo);
+      if (parsedPo?.raw_payload?.department_name) {
+        departmentName = String(parsedPo.raw_payload.department_name).trim();
+      }
+    } catch {
+      // Lanjut fallback ke riwayat RI
+    }
+  }
+
+  if (!departmentName) {
+    try {
+      const recentReceipts =
+        (await supa.select('fuel_receipts', 'select=raw_payload&order=trans_date.desc,created_at.desc&limit=10')) || [];
+      for (const r of recentReceipts) {
+        const d = String(r?.raw_payload?.department?.name || '').trim();
+        if (d) {
+          departmentName = d;
+          break;
+        }
+      }
+    } catch {
+      // Biarkan kosong jika tidak tersedia
+    }
+  }
+
   const form = buildReceiveItemFromPoPayload({
     vendorNo: poRow.vendor_no,
     poNumber: poRow.po_number,
     itemNo,
     quantity,
     warehouseName,
+    departmentName,
     transDate: `${transDateIso}T05:00:00Z`,
     deliveryNoteNo: input.delivery_note_no || '',
     description: input.notes || '',

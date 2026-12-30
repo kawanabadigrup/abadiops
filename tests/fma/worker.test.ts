@@ -748,9 +748,9 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       status: 'PARTIAL',
     });
     expect(solarPo?.raw_payload.items).toEqual([
-      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'PCS' },
-      { item_no: 'PBBKB', item_name: 'PBBKB', quantity: 10000, unit_name: 'PCS' },
-      { item_no: 'OAT', item_name: 'OAT', quantity: 10000, unit_name: 'LTR' },
+      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'PCS', department_name: '' },
+      { item_no: 'PBBKB', item_name: 'PBBKB', quantity: 10000, unit_name: 'PCS', department_name: '' },
+      { item_no: 'OAT', item_name: 'OAT', quantity: 10000, unit_name: 'LTR', department_name: '' },
     ]);
 
     const poForm = buildCreatePoPayload({
@@ -773,6 +773,7 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       itemNo: '100001',
       quantity: 6000,
       warehouseName: 'BUPR',
+      departmentName: 'FT - 001B',
       transDate: '2026-12-29T05:00:00Z',
       deliveryNoteNo: 'SJ-00123',
       riNumber: 'LMA - FUEL - RI.2026.12.00001',
@@ -781,6 +782,7 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     expect(riForm.receiveNumber).toBe('SJ-00123');
     expect(riForm['detailItem[0].purchaseOrderNumber']).toBe('PO.SKA.2026.12.00044');
     expect(riForm['detailItem[0].warehouseName']).toBe('BUPR');
+    expect(riForm['detailItem[0].departmentName']).toBe('FT - 001B');
     expect(riForm['detailItem[0].quantity']).toBe('6000');
 
     // RBAC endpoint /api/purchase-orders
@@ -965,8 +967,8 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
       receive_proof?: { warehouse_name: string; received_by_name: string; delivery_note_no: string };
     };
     expect(rawPayload.items).toEqual([
-      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'LITER' },
-      { item_no: 'OAT-01', item_name: 'Ongkos Angkut', quantity: 1, unit_name: 'TRIP' },
+      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'LITER', department_name: '' },
+      { item_no: 'OAT-01', item_name: 'Ongkos Angkut', quantity: 1, unit_name: 'TRIP', department_name: '' },
     ]);
     expect(rawPayload.receive_proof).toMatchObject({
       warehouse_name: 'BUPR',

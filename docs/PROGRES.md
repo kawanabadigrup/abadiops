@@ -12,6 +12,12 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — kirim `detailItem[0].departmentName` dinamis saat Receive Item ke Accurate
+- Berubah:
+  1. `workers/fma/src/accurate/purchase-order.js`: perbaiki error Accurate `"Pada tab rincian terdapat kolom Department yang belum diisi. Department Field merupakan kolom mandatory"` dengan menyimpan `department_name` dari detail PO, menambahkan parameter `departmentName` di `buildReceiveItemFromPoPayload`, dan menyelesaikan `departmentName` secara dinamis di `receiveSolarPurchaseOrder()` (input/cache PO → detail PO live Accurate → RI terbaru di `fma.fuel_receipts`, mis. `FT - 001B`).
+  2. `tests/fma/worker.test.ts`: perbarui uji `raw_payload.items` (`department_name`) dan verifikasi `detailItem[0].departmentName` terkirim.
+- Verifikasi: `node --check` OK; `workers/fma` `npm test` 18/18 lulus.
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — tampilkan error di dalam modal Receive Solar & catat ke `sync_log`
 - Berubah:
   1. `pwa/fma/src/desktop/K4bReceivePo.tsx`: tambahkan banner error merah (`receiveError`) langsung di dalam modal **Konfirmasi Receive Solar** agar pesan penolakan dari Accurate/server tidak tertutup di belakang modal (`z-index`).
