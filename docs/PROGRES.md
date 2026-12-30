@@ -12,6 +12,12 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — tampilkan error di dalam modal Receive Solar & catat ke `sync_log`
+- Berubah:
+  1. `pwa/fma/src/desktop/K4bReceivePo.tsx`: tambahkan banner error merah (`receiveError`) langsung di dalam modal **Konfirmasi Receive Solar** agar pesan penolakan dari Accurate/server tidak tertutup di belakang modal (`z-index`).
+  2. `workers/fma/src/routes/purchase-orders.js`: tangkap error `receiveSolarPurchaseOrder` dan catat ke `fma.sync_log` (`job_name: 'receive_po'`, `level: 'error'`) sebelum mengembalikan HTTP status & pesan error ke UI.
+- Verifikasi: `node --check` OK; `workers/fma` `npm test` 18/18 lulus; `pwa/fma` `tsc` + `npm run build` OK.
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — prioritaskan `accurate_warehouse` saat Receive PO, merge `items` PO ke bukti cetak, dan tampilkan tombol `Bukti` saat parsial
 - Berubah:
   1. `workers/fma/src/routes/purchase-orders.js`: prioritaskan membaca `accurate_warehouse` dari `fma.warehouses` bila `body.warehouse_id` dikirim (sebelumnya selalu dilewati karena frontend juga mengirim `warehouse_name: selectedWh.code`), fallback ke `body.warehouse_name` lalu `'BUPR'`.

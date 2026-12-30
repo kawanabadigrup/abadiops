@@ -56,6 +56,7 @@ export function K4bReceivePo({
   const [receiverSignature, setReceiverSignature] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [receiveNotes, setReceiveNotes] = useState('');
+  const [receiveError, setReceiveError] = useState<string | null>(null);
   const [receiving, setReceiving] = useState(false);
   const [proofTarget, setProofTarget] = useState<ApiPurchaseOrder | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -111,6 +112,7 @@ export function K4bReceivePo({
     setDeliveryNotePhoto('');
     setReceiverSignature('');
     setReceiveNotes('');
+    setReceiveError(null);
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -147,6 +149,7 @@ export function K4bReceivePo({
     const qty = Number(receiveQty);
     const selectedWh = warehouses.find((w) => w.id === receiveWarehouseId);
     setReceiving(true);
+    setReceiveError(null);
     try {
       const res = await apiReceivePurchaseOrder(receiveTarget.id, {
         po_number: receiveTarget.po_number,
@@ -165,7 +168,9 @@ export function K4bReceivePo({
       await loadData();
       if (onRefreshLive) await onRefreshLive();
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal mengirim Receive Item ke Accurate.');
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim Receive Item ke Accurate.';
+      setReceiveError(msg);
+      onNotify(msg);
     } finally {
       setReceiving(false);
     }
@@ -575,6 +580,22 @@ export function K4bReceivePo({
                 {hasSignature ? <CheckCircle2 size={14} /> : <Circle size={14} />} Tanda Tangan Penerima terisi
               </div>
             </div>
+
+            {receiveError && (
+              <div
+                style={{
+                  background: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  color: '#991B1B',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {receiveError}
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
               <button type="button" className="btn btn-sm btn-outline" onClick={() => setReceiveTarget(null)}>

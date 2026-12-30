@@ -162,25 +162,46 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
 
     const ctx = await supa.rpc('worker_context');
     const settings = ctx?.settings || {};
-    const result = await receiveSolarPurchaseOrder({
-      supa,
-      accurate,
-      settings,
-      poRow,
-      input: {
-        quantity,
-        warehouse_name: warehouseName,
-        trans_date: body.trans_date ? String(body.trans_date).slice(0, 10) : null,
-        delivery_note_no: deliveryNoteNo,
-        delivery_note_photo: deliveryNotePhoto,
-        receiver_signature: receiverSignature,
-        received_by_name: String(auth.profile.name || auth.profile.username || '').trim(),
-        notes: body.notes ? String(body.notes).trim() : '',
-      },
-      actorId: auth.profile.id,
-    });
+    try {
+      const result = await receiveSolarPurchaseOrder({
+        supa,
+        accurate,
+        settings,
+        poRow,
+        input: {
+          quantity,
+          warehouse_name: warehouseName,
+          trans_date: body.trans_date ? String(body.trans_date).slice(0, 10) : null,
+          delivery_note_no: deliveryNoteNo,
+          delivery_note_photo: deliveryNotePhoto,
+          receiver_signature: receiverSignature,
+          received_by_name: String(auth.profile.name || auth.profile.username || '').trim(),
+          notes: body.notes ? String(body.notes).trim() : '',
+        },
+        actorId: auth.profile.id,
+      });
 
-    return Response.json({ ok: true, ...result });
+      return Response.json({ ok: true, ...result });
+    } catch (err) {
+      const errMsg = err?.message || 'Gagal mengirim Receive Item ke Accurate.';
+      try {
+        await supa.rpc('worker_log', {
+          p_job_name: 'receive_po',
+          p_level: 'error',
+          p_message: errMsg,
+          p_details: {
+            po_number: poRow.po_number,
+            status: err?.status || 500,
+            kind: err?.kind || 'error',
+          },
+          p_actor_id: auth.profile.id,
+        });
+      } catch {
+        // Jangan timpa pesan error utama jika logging gagal
+      }
+      const statusCode = err?.status && err.status >= 400 ? err.status : 502;
+      return Response.json({ ok: false, error: errMsg }, { status: statusCode });
+    }
   }
 
   return Response.json({ ok: false, error: 'Endpoint PO tidak ditemukan.' }, { status: 404 });
