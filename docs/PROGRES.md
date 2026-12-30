@@ -12,6 +12,12 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — tambah unduh PDF 1 klik langsung ke lokal (jsPDF) pada Form Penerimaan Barang
+- Berubah:
+  1. `pwa/fma/package.json` & `pwa/fma/package-lock.json`: tambah dependency `jspdf` (di-import dinamis agar tidak membebani bundle awal).
+  2. `pwa/fma/src/components/ReceiveItemPrintForm.tsx`: tambahkan tombol **Unduh PDF** (`handleDownloadPdf`) yang langsung mengunduh file A4 vektor `Penerimaan-Barang-<RI>.pdf` ke folder Downloads lokal (tanpa `about:blank` / dialog print), persis template **PT. SAN KAWAN ABADI** (logo, item dinamis, TTD digital otomatis, dan lampiran Foto Surat Jalan di halaman 2). Tombol **Cetak** tetap tersedia untuk print langsung ke printer.
+- Verifikasi: `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm --prefix pwa/fma test` 22/22 lulus, `npm --prefix pwa/fma run build` OK.
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — hilangkan header/footer `about:blank` saat cetak PDF Penerimaan Barang
 - Berubah:
   1. `pwa/fma/src/components/ReceiveItemPrintForm.tsx`: ubah `@page { size: A4; margin: 0; }` dan pindahkan margin ke padding `.page` (`14mm 14mm 20mm`, `.footer` `right: 14mm; bottom: 12mm`) agar `about:blank`, tanggal/jam cetak, dan judul browser tidak otomatis muncul di tepi kertas PDF.
