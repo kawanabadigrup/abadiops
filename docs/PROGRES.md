@@ -12,6 +12,11 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · bersama — sejajarkan badge total jam & rata-rata shift pada baris tersendiri di semua kartu Monitoring
+- Berubah:
+  1. `workers/bersama/monitoring-jam.js`: bungkus `.cnt.c-hours` dan `.cnt.c-avg` dalam `<div class="mon-hours-row">` (`flex-basis: 100%`) sehingga keduanya selalu tampil berdampingan rapi pada baris kedua di semua kartu `.mon-card`.
+- Verifikasi: `node --check workers/bersama/monitoring-jam.js` OK; Vitest 18/18 lulus.
+
 ### 2026-12-30 · Raka (+ Antigravity) · bersama — tampilkan total jam dan rata-rata jam kerja per shift per periode payroll di Monitoring Mekanik
 - Berubah:
   1. `workers/bersama/monitoring-jam.js`:

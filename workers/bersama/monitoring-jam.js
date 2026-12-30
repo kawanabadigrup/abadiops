@@ -368,6 +368,7 @@ export function sisipkanJamMonitoringHtml(html, data) {
 .mon-card-counts .cnt.c-hours.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
 .mon-card-counts .cnt.c-avg{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
 .mon-card-counts .cnt.c-avg.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
+.mon-hours-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-basis:100%;width:100%;margin-top:2px}
 .mon-hours-wrap{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
 .mon-hours-mini,.mon-avg-mini{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700}
 .mon-hours-mini{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
@@ -454,19 +455,26 @@ export function sisipkanJamMonitoringHtml(html, data) {
       var shifts = Number(stat.shifts) || 0;
       var avgShift = stat.avgPerShift !== undefined ? Number(stat.avgPerShift) : (shifts > 0 ? (Number(stat.hours) || 0) / shifts : 0);
 
-      var badge = counts.querySelector('.cnt.c-hours');
+      var row = counts.querySelector('.mon-hours-row');
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'mon-hours-row';
+        counts.appendChild(row);
+      }
+
+      var badge = row.querySelector('.cnt.c-hours');
       if (!badge) {
         badge = document.createElement('span');
-        counts.appendChild(badge);
+        row.appendChild(badge);
       }
       badge.className = 'cnt c-hours' + (Number(stat.hours) > 0 ? '' : ' is-zero');
       badge.title = 'Total Working Hours (Start - Finish per WO) pada periode payroll ini';
       badge.textContent = '\\u23f1\\ufe0f ' + fmtJam(stat.hours) + ' (' + stat.count + ' WO)';
 
-      var avgBadge = counts.querySelector('.cnt.c-avg');
+      var avgBadge = row.querySelector('.cnt.c-avg');
       if (!avgBadge) {
         avgBadge = document.createElement('span');
-        counts.appendChild(avgBadge);
+        row.appendChild(avgBadge);
       }
       avgBadge.className = 'cnt c-avg' + (avgShift > 0 ? '' : ' is-zero');
       avgBadge.title = 'Rata-rata jam kerja per shift (Siang 07:00-18:59, Malam 19:00-06:59)';
