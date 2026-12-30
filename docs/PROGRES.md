@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — template cetak Penerimaan Barang PT San Kawan Abadi 1:1 dengan TTD otomatis
+- Berubah:
+  1. `pwa/fma/public/logo-ska.jpg`: ekstrak logo asli PT San Kawan Abadi (32.432 byte JPEG) dari contoh PDF Accurate `receive_item_default_ska_261230120921.pdf`.
+  2. `pwa/fma/src/components/ReceiveItemPrintForm.tsx`: replikasi 1:1 layout **Penerimaan Barang PT. SAN KAWAN ABADI** (kop, alamat Serpong/Tangerang Selatan, kotak `Kepada`, `Penerimaan Barang` dengan `No. Form #`/`No. Faktur #`/`Tanggal`, header tabel Navy `#0D3559`, kolom `Keterangan`, **`Diterima Oleh,`** dengan TTD digital & nama penerima otomatis menempel, **`Disetujui Oleh,`**, lampiran Foto Surat Jalan di halaman 2, dan tombol **Cetak / Simpan PDF** A4).
+  3. `workers/fma/src/routes/purchase-orders.js`, `workers/fma/src/accurate/purchase-order.js`, `pwa/fma/src/api/fmaApi.ts`: simpan `received_by_name` di `receive_proof`.
+  4. `pwa/fma/src/desktop/K4bReceivePo.tsx`: otomatis membuka form cetak setelah **Konfirmasi Receive** sukses dan saat klik tombol **Bukti**.
+- Verifikasi: `node --check` 2/2 OK; `workers/fma` `npm test` 17/17 lulus; `pwa/fma` `tsc -p pwa/fma/tsconfig.json --noEmit` OK, `npm test` 22/22 lulus, `npm run build` OK (`dist/logo-ska.jpg` 32.432 byte).
+
 ### 2026-12-30 · Raka (+ Antigravity) · bersama — perbaiki working hours Monitoring (baca dari cermin) dan sembunyikan menu Teknis/HM/KM di navbar
 - Berubah:
   1. `workers/bersama/monitoring-jam.js`: perbaiki root cause working hours yang selalu kosong (sebelumnya membaca method `G.readAllWorkOrdersBothSheets`/`G.queryRows` yang tidak diekspor oleh `gasKamar(L)`). Tambahkan `hitungJamMonitoringDariLayanan(L, opsi)` untuk membaca `WorkOrders`, `WorkOrders_Archive` (dedup `id`), `WorkOrderTeam`, dan `Config_Mechanics` (`nameToId` hanya nama→id, tanpa token/email) langsung dari `SpreadsheetApp` tiruan (`L`). Tambahkan dukungan `offsetZonaMs`, `cutoff = 1` (bulan kalender WITA untuk SUM V2), parsing tanggal lokal berdasar zona rumah, filter `mulaiBerlakuMs` keluarga KMB, dan penyisipan badge `.mon-hours-mini` untuk layout kartu SUM (`.mechanic-card`) selain `.cnt.c-hours` untuk layout keluarga KMB (`.mon-card`).

@@ -345,6 +345,7 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
     delivery_note_no: String(input.delivery_note_no || '').trim(),
     delivery_note_photo: String(input.delivery_note_photo || ''),
     receiver_signature: String(input.receiver_signature || ''),
+    received_by_name: String(input.received_by_name || '').trim(),
     notes: String(input.notes || '').trim(),
     received_at: receivedAtIso,
   };

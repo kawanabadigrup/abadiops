@@ -171,6 +171,7 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
         delivery_note_no: deliveryNoteNo,
         delivery_note_photo: deliveryNotePhoto,
         receiver_signature: receiverSignature,
+        received_by_name: String(auth.profile.name || auth.profile.username || '').trim(),
         notes: body.notes ? String(body.notes).trim() : '',
       },
       actorId: auth.profile.id,

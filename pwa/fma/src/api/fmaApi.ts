@@ -759,6 +759,7 @@ export interface ApiReceiveProof {
   delivery_note_no?: string;
   delivery_note_photo?: string;
   receiver_signature?: string;
+  received_by_name?: string;
   notes?: string;
   received_at?: string;
 }

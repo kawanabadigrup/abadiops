@@ -7,6 +7,7 @@ import {
   type ApiPurchaseOrder,
 } from '../api/fmaApi';
 import { SignaturePad, compressImageFile } from '../components/SignaturePad';
+import { ReceiveItemPrintForm } from '../components/ReceiveItemPrintForm';
 import { formatRibuan } from '../domain/kalkulasi';
 import type { FuelWarehouse } from '../types/fma';
 
@@ -160,6 +161,7 @@ export function K4bReceivePo({
       });
       onNotify(`Berhasil Receive! RI ${res.receive_item.ri_no} (${formatRibuan(qty)} L) masuk Accurate & stok tangki.`);
       setReceiveTarget(null);
+      setProofTarget(res.purchase_order);
       await loadData();
       if (onRefreshLive) await onRefreshLive();
     } catch (err) {
@@ -583,60 +585,9 @@ export function K4bReceivePo({
         </div>
       )}
 
-      {/* Modal Lihat Bukti Terima (SJ + TTD) */}
-      {proofTarget && proofTarget.raw_payload?.receive_proof && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(11, 31, 58, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 14,
-            zIndex: 60,
-          }}
-        >
-          <div
-            className="card"
-            style={{ width: '100%', maxWidth: 460, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: 16, fontWeight: 900 }}>Bukti Terima Solar</div>
-              <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(null)}>
-                <X size={15} />
-              </button>
-            </div>
-            <div style={{ fontSize: 12, background: '#F4F7FA', border: '1px solid #D8E2EE', borderRadius: 10, padding: 10 }}>
-              <div><strong>No. PO:</strong> {proofTarget.po_number}</div>
-              <div><strong>No. RI:</strong> {proofTarget.last_ri_no || '-'}</div>
-              <div><strong>No. Surat Jalan:</strong> {proofTarget.raw_payload.receive_proof.delivery_note_no || '-'}</div>
-              {proofTarget.raw_payload.receive_proof.notes && (
-                <div><strong>Catatan:</strong> {proofTarget.raw_payload.receive_proof.notes}</div>
-              )}
-            </div>
-            {proofTarget.raw_payload.receive_proof.delivery_note_photo && (
-              <div>
-                <div className="desktop-field-label">Foto Surat Jalan</div>
-                <img
-                  src={proofTarget.raw_payload.receive_proof.delivery_note_photo}
-                  alt="Bukti Surat Jalan"
-                  style={{ width: '100%', borderRadius: 10, border: '1px solid #CBD5E1' }}
-                />
-              </div>
-            )}
-            {proofTarget.raw_payload.receive_proof.receiver_signature && (
-              <div>
-                <div className="desktop-field-label">Tanda Tangan Penerima</div>
-                <img
-                  src={proofTarget.raw_payload.receive_proof.receiver_signature}
-                  alt="Tanda Tangan Penerima"
-                  style={{ width: '100%', maxHeight: 140, objectFit: 'contain', background: '#FFFFFF', borderRadius: 10, border: '1px solid #CBD5E1' }}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+      {/* Modal Lihat & Cetak Form Penerimaan Barang (Template SKA 1:1 + TTD + Foto SJ) */}
+      {proofTarget && (
+        <ReceiveItemPrintForm po={proofTarget} onClose={() => setProofTarget(null)} />
       )}
 
     </div>
