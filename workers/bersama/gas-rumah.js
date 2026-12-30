@@ -39,7 +39,7 @@ import { susunPerubahan } from './gas-simpan.js';
 import { skripGoogleScript, sisipkanKeHtml } from './gas-web.js';
 import { prosesApiLintasSite, ambilAksesLintas, panggilRumahLain } from './lintas-site-api.js';
 import { gabungHtmlApproval, sisipkanPemilihSiteWeb } from './lintas-site-web.js';
-import { hitungJamMonitoringDariGas, sisipkanJamMonitoringHtml } from './monitoring-jam.js';
+import { hitungJamMonitoringDariLayanan, sisipkanJamMonitoringHtml } from './monitoring-jam.js';
 // Bundel GAS rumah (gas/gas-kamar.js milik Worker rumah) dipasang lewat buatWorkerRumah.
 let gasKamar, INFO_GAS, HTML_GAS;
 
@@ -407,14 +407,19 @@ async function tanganiWeb(request, env, url, ctx) {
     }
   }
 
-  const h = await jalankanDanSimpan(env, p, url, `web:${pageReq}`, { jarang: sheetJarang(p, '') }, (G) => {
+  const h = await jalankanDanSimpan(env, p, url, `web:${pageReq}`, { jarang: sheetJarang(p, '') }, (G, L) => {
     const k = G.doGet(buatPermintaanGet(querySearch));
     if (!k || typeof k.getContent !== 'function') throw new Error('doGet tidak mengembalikan halaman');
     const isi = k.getContent();
     let jamMonitoring = null;
     if (isi && isi.indexOf('id="mechanicGrid"') !== -1) {
       try {
-        jamMonitoring = hitungJamMonitoringDariGas(G);
+        const cutoffRumah = Number(p.payroll && p.payroll.cutoff) || 26;
+        jamMonitoring = hitungJamMonitoringDariLayanan(L, {
+          cutoff: cutoffRumah,
+          zonaWaktu: p.zona_waktu || 'Asia/Jakarta',
+          mulaiBerlakuMs: cutoffRumah === 1 ? null : Date.parse('2026-08-15T17:00:00Z'),
+        });
       } catch (_) {
         jamMonitoring = null;
       }

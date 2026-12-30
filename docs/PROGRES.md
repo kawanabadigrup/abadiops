@@ -12,6 +12,22 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · bersama — perbaiki working hours Monitoring (baca dari cermin) dan sembunyikan menu Teknis/HM/KM di navbar
+- Berubah:
+  1. `workers/bersama/monitoring-jam.js`: perbaiki root cause working hours yang selalu kosong (sebelumnya membaca method `G.readAllWorkOrdersBothSheets`/`G.queryRows` yang tidak diekspor oleh `gasKamar(L)`). Tambahkan `hitungJamMonitoringDariLayanan(L, opsi)` untuk membaca `WorkOrders`, `WorkOrders_Archive` (dedup `id`), `WorkOrderTeam`, dan `Config_Mechanics` (`nameToId` hanya nama→id, tanpa token/email) langsung dari `SpreadsheetApp` tiruan (`L`). Tambahkan dukungan `offsetZonaMs`, `cutoff = 1` (bulan kalender WITA untuk SUM V2), parsing tanggal lokal berdasar zona rumah, filter `mulaiBerlakuMs` keluarga KMB, dan penyisipan badge `.mon-hours-mini` untuk layout kartu SUM (`.mechanic-card`) selain `.cnt.c-hours` untuk layout keluarga KMB (`.mon-card`).
+  2. `workers/bersama/gas-rumah.js`: ubah pemanggilan di `tanganiWeb` agar memakai `hitungJamMonitoringDariLayanan(L, { cutoff, zonaWaktu, mulaiBerlakuMs })` dari profil `config/rumah.json`.
+  3. `workers/bersama/gas-web.js`: perbaiki root cause menu `Teknis`, `Koreksi HM`, dan `Koreksi KM` yang masih muncul di `MechanicDashboard.html` (`<nav class="navbar">` tanpa pembungkus `.nav-menu`) dengan memperluas selector CSS penyembunyi ke `.navbar a[...]`, `.nav-menu a[...]`, dan `a.nav-link[...]`.
+  4. `tests/monitoringJam.test.ts`: tambah uji `cutoff=1` WITA, pembacaan langsung `buatLayanan` (dedup arsip, `mulaiBerlakuMs`, bebas email/token), layout SUM di `happy-dom`, dan uji end-to-end Worker asli `workers/kmbprojek/src/index.js` (`/web?page=mechanic`) di `happy-dom`.
+- Verifikasi & Deploy:
+  - `node --check` 3/3 OK (`monitoring-jam.js`, `gas-rumah.js`, `gas-web.js`).
+  - Vitest (`tests/monitoringJam.test.ts`, `tests/kmbUiProjek.test.ts`, `tests/sumUiApproval.test.ts`): **17/17 lulus** (dengan `DATABASE_URL` dummy `:5433` untuk melewati pagar `tests/muat-env.ts`).
+  - Dry-run & deploy keempat Worker MAR lulus; seluruh `/api/sehat` HTTP 200 (`saklar: "supabase"`):
+    - `abadiops-porject-kmb` (`kmbprojek.abadiops.com`): `02ef8f2e-495c-41a2-a048-700d25ffef1c`
+    - `abadiops-kmb` (`kmbtra.abadiops.com`): `a5cdf2e7-90d8-4a22-87cb-021a837f87e3`
+    - `abadiops-kmbbupr` (`kmbbupr.abadiops.com`): `9a320db7-9042-4c21-b0fa-e9086d98c76d`
+    - `abadiops-sum` (`sum.abadiops.com`): `8c10ee4e-084d-415e-b326-64856acb38a2`
+- Belum selesai / berikutnya: verifikasi visual langsung di `kmbprojek.abadiops.com/web?page=mechanic` (badge `⏱️ X jam (N WO)`, dropdown periode payroll, dan menu `Teknis`/`Koreksi HM`/`Koreksi KM` sudah hilang).
+
 ### 2026-12-29 · Raka (+ Antigravity) · fma — wajibkan surat jalan, foto kamera, dan tanda tangan sebelum Receive Solar
 - Berubah:
   1. `pwa/fma/src/components/SignaturePad.tsx`: komponen canvas tanda tangan (Pointer Events, dukungan HP & desktop) + helper `compressImageFile()` untuk kompres foto surat jalan ke JPEG ringan.
