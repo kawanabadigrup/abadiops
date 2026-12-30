@@ -12,6 +12,11 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — hilangkan header/footer `about:blank` saat cetak PDF Penerimaan Barang
+- Berubah:
+  1. `pwa/fma/src/components/ReceiveItemPrintForm.tsx`: ubah `@page { size: A4; margin: 0; }` dan pindahkan margin ke padding `.page` (`14mm 14mm 20mm`, `.footer` `right: 14mm; bottom: 12mm`) agar `about:blank`, tanggal/jam cetak, dan judul browser tidak otomatis muncul di tepi kertas PDF.
+- Verifikasi: `tsc -p pwa/fma/tsconfig.json --noEmit` + `npm --prefix pwa/fma run build` OK.
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — kirim `detailItem[0].departmentName` dinamis saat Receive Item ke Accurate
 - Berubah:
   1. `workers/fma/src/accurate/purchase-order.js`: perbaiki error Accurate `"Pada tab rincian terdapat kolom Department yang belum diisi. Department Field merupakan kolom mandatory"` dengan menyimpan `department_name` dari detail PO, menambahkan parameter `departmentName` di `buildReceiveItemFromPoPayload`, dan menyelesaikan `departmentName` secara dinamis di `receiveSolarPurchaseOrder()` (input/cache PO → detail PO live Accurate → RI terbaru di `fma.fuel_receipts`, mis. `FT - 001B`).

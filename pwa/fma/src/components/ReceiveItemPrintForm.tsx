@@ -120,7 +120,7 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
   <meta charset="utf-8" />
   <title>Penerimaan Barang - ${esc(po.last_ri_no || po.po_number)}</title>
   <style>
-    @page { size: A4; margin: 12mm; }
+    @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -133,9 +133,9 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
     }
     .page {
       width: 100%;
-      min-height: 270mm;
+      min-height: 296mm;
       position: relative;
-      padding-bottom: 18mm;
+      padding: 14mm 14mm 20mm;
     }
     .page-break { page-break-before: always; }
     .kop {
@@ -238,8 +238,8 @@ export function ReceiveItemPrintForm({ po, onClose }: ReceiveItemPrintFormProps)
     }
     .footer {
       position: absolute;
-      right: 0;
-      bottom: 4mm;
+      right: 14mm;
+      bottom: 12mm;
       font-size: 11px;
       font-style: italic;
     }
