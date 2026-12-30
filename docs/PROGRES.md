@@ -12,6 +12,20 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · fma — prioritaskan `accurate_warehouse` saat Receive PO, merge `items` PO ke bukti cetak, dan tampilkan tombol `Bukti` saat parsial
+- Berubah:
+  1. `workers/fma/src/routes/purchase-orders.js`: prioritaskan membaca `accurate_warehouse` dari `fma.warehouses` bila `body.warehouse_id` dikirim (sebelumnya selalu dilewati karena frontend juga mengirim `warehouse_name: selectedWh.code`), fallback ke `body.warehouse_name` lalu `'BUPR'`.
+  2. `workers/fma/src/accurate/purchase-order.js`: pada `receiveSolarPurchaseOrder()`, ikut gabungkan `refreshed.raw_payload` (termasuk `items`) saat memperbarui `purchase_orders`, agar PO hasil sync lama tetap menampilkan seluruh item & satuan asli di form cetak **Penerimaan Barang**.
+  3. `pwa/fma/src/desktop/K4bReceivePo.tsx`: tampilkan tombol **Bukti** kapan pun `po.raw_payload?.receive_proof` ada — berdampingan dengan tombol **Receive** bila PO masih berstatus `PARTIAL` — baik di tampilan compact/mobile maupun tabel desktop.
+  4. `tests/fma/worker.test.ts`: tambah uji end-to-end `POST /api/purchase-orders/po-1/receive` yang memastikan `detailItem[0].warehouseName` memakai `accurate_warehouse` (`'BUPR'`, bukan `'TANGKI-01'`), `receiveNumber` terkirim, serta `raw_payload.items` ter-merge tanpa menimpa `receive_proof`.
+- Verifikasi & Deploy:
+  - `node --check` 2/2 OK (`purchase-orders.js`, `purchase-order.js`).
+  - `npm --prefix workers/fma test`: **18/18 lulus**.
+  - `npx tsc -p pwa/fma/tsconfig.json --noEmit` OK; `npm --prefix pwa/fma test`: **22/22 lulus**; `npm --prefix pwa/fma run build` OK (`index-DXIDEW5L.js`).
+  - `wrangler deploy --dry-run` & deploy `abadiops-fma` lulus — Version ID: `6c5f2576-8f53-4028-a3c2-d0f773c60228`.
+  - Cek live: `https://lma.abadiops.com/` → **200** (`index-DXIDEW5L.js`), `https://lma.abadiops.com/api/sehat` → **200** (`hasSupabase: true`, `hasAccurate: true`).
+- Belum selesai / berikutnya: uji live langsung di `https://lma.abadiops.com` (Segarkan PO → Konfirmasi Receive dengan SJ, foto kamera, & TTD → Cetak/Simpan PDF → cek tombol Bukti & cek dokumen RI + stok di Accurate Online).
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — buat seluruh item, satuan, dan site form cetak Penerimaan Barang dinamis dari data PO
 - Berubah:
   1. `db/fma/005_purchase_orders.sql` (sudah diperbarui di Supabase Gedung 1): ubah `worker_upsert_purchase_orders` agar merge `raw_payload` (`||`) sehingga `receive_proof` (foto SJ & TTD) tidak pernah tertimpa saat cron/`Segarkan PO` menyegarkan `items`.

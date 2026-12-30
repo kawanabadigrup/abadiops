@@ -295,15 +295,18 @@ export function K4bReceivePo({
                       <strong>{formatRibuan(remaining)} L</strong>{' '}
                       <span style={{ color: 'var(--fma-steel-muted)' }}>/ {formatRibuan(ordered)} L</span>
                     </div>
-                    {canReceive ? (
-                      <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
-                        <PackageCheck size={14} /> Receive
-                      </button>
-                    ) : po.raw_payload?.receive_proof ? (
-                      <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
-                        <Eye size={14} /> Bukti
-                      </button>
-                    ) : null}
+                    <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                      {po.raw_payload?.receive_proof && (
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
+                          <Eye size={14} /> Bukti
+                        </button>
+                      )}
+                      {canReceive && (
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
+                          <PackageCheck size={14} /> Receive
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -351,14 +354,19 @@ export function K4bReceivePo({
                         <span className={`desktop-status-pill ${meta.cls}`}>{meta.label}</span>
                       </td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {canReceive ? (
-                          <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
-                            <PackageCheck size={14} /> Receive
-                          </button>
-                        ) : po.raw_payload?.receive_proof ? (
-                          <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
-                            <Eye size={14} /> Bukti
-                          </button>
+                        {canReceive || po.raw_payload?.receive_proof ? (
+                          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {po.raw_payload?.receive_proof && (
+                              <button type="button" className="btn btn-sm btn-outline" onClick={() => setProofTarget(po)}>
+                                <Eye size={14} /> Bukti
+                              </button>
+                            )}
+                            {canReceive && (
+                              <button type="button" className="btn btn-sm btn-primary" onClick={() => handleOpenReceive(po)}>
+                                <PackageCheck size={14} /> Receive
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           <span style={{ fontSize: 12, color: 'var(--fma-steel-muted)' }}>Selesai</span>
                         )}

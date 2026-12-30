@@ -395,6 +395,7 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
         ? 'Partially Processed'
         : 'Waiting on Process';
 
+  let refreshedRaw = null;
   if (poRow.accurate_po_id) {
     try {
       const detail = await accurate.callApi('/purchase-order/detail.do', {
@@ -406,6 +407,7 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
         nextQtyReceived = Math.max(nextQtyReceived, Number(refreshed.qty_received || 0));
         nextStatus = refreshed.status;
         nextStatusName = refreshed.status_name;
+        refreshedRaw = refreshed.raw_payload || null;
       }
     } catch {
       // Gunakan hasil kalkulasi lokal jika refresh detail PO gagal sementara
@@ -421,7 +423,7 @@ export async function receiveSolarPurchaseOrder({ supa, accurate, settings, poRo
       last_received_at: receivedAtIso,
       last_received_by: actorId || null,
       last_ri_no: String(savedRiNo),
-      raw_payload: { ...prevRaw, receive_proof: receiveProof },
+      raw_payload: { ...prevRaw, ...(refreshedRaw || {}), receive_proof: receiveProof },
       updated_at: receivedAtIso,
     })) || [];
 

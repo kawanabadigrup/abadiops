@@ -859,6 +859,122 @@ describe('Fase 2: Cloudflare Worker & Integrasi Accurate', () => {
     });
   });
 
+  it('memprioritaskan accurate_warehouse dari warehouse_id dan menggabungkan items PO saat Receive', async () => {
+    const updatedRows: Array<Record<string, unknown>> = [];
+    let savedRiForm = '';
+    const mockSupa = {
+      async authGetUser() {
+        return { id: 'u-pengawas' };
+      },
+      async select(table: string) {
+        if (table === 'profiles') {
+          return [{ id: 'u-pengawas', username: 'pengawas1', name: 'Budi Pengawas', role: 'pengawas_fuel', is_active: true }];
+        }
+        if (table === 'purchase_orders') {
+          return [
+            {
+              id: 'po-1',
+              accurate_po_id: '777',
+              po_number: 'PO.SKA.2026.12.00044',
+              vendor_no: 'V-02',
+              vendor_name: 'PT Pertamina',
+              item_no: '100001',
+              qty_ordered: 10000,
+              qty_received: 0,
+              status: 'WAITING',
+              raw_payload: { id: 777, number: 'PO.SKA.2026.12.00044' }, // PO lama tanpa raw_payload.items
+            },
+          ];
+        }
+        if (table === 'warehouses') {
+          return [{ id: 'wh-1', code: 'TANGKI-01', accurate_warehouse: 'BUPR' }];
+        }
+        return [];
+      },
+      async update(table: string, _query: string, patch: Record<string, unknown>) {
+        if (table === 'purchase_orders') {
+          updatedRows.push(patch);
+          return [{ id: 'po-1', po_number: 'PO.SKA.2026.12.00044', ...patch }];
+        }
+        return [];
+      },
+      async rpc(fn: string) {
+        if (fn === 'worker_context') return { settings: { item_no: '100001', ia_number_prefix: 'LMA - FUEL - ' } };
+        if (fn === 'next_lma_ri_seq') return 12;
+        if (fn === 'worker_upsert_receipts') return 1;
+        if (fn === 'worker_log') return null;
+        return null;
+      },
+    };
+    const mockAccurate = createAccurateClient(TEST_ENV, {
+      initialHost: 'https://zeus.accurate.id',
+      minGapMs: 0,
+      fetchFn: async (url, init) => {
+        const u = String(url);
+        if (u.includes('/receive-item/save.do')) {
+          savedRiForm = String(init?.body || '');
+          return Response.json({ s: true, r: { id: 9001, number: 'LMA - FUEL - RI.2026.12.00012' } });
+        }
+        if (u.includes('/purchase-order/detail.do')) {
+          return Response.json({
+            s: true,
+            d: {
+              id: 777,
+              number: 'PO.SKA.2026.12.00044',
+              statusName: 'Partially Processed',
+              detailItem: [
+                { item: { no: '100001', name: 'Fuel (site)' }, quantity: 10000, deliveredQuantity: 4000, itemUnit: { name: 'LITER' } },
+                { item: { no: 'OAT-01', name: 'Ongkos Angkut' }, quantity: 1, deliveredQuantity: 0, itemUnit: { name: 'TRIP' } },
+              ],
+            },
+          });
+        }
+        if (u.includes('/item/get-stock.do')) return Response.json({ s: true, d: { quantity: 14000 } });
+        return Response.json({ s: true, d: [] });
+      },
+    });
+    const handler = createWorkerHandler({ supa: mockSupa, accurate: mockAccurate });
+    const res = await handler.fetch(
+      new Request('https://lma.abadiops.com/api/purchase-orders/po-1/receive', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          po_number: 'PO.SKA.2026.12.00044',
+          quantity: 4000,
+          warehouse_id: 'wh-1',
+          warehouse_name: 'TANGKI-01', // berbeda dari accurate_warehouse 'BUPR'
+          trans_date: '2026-12-30',
+          delivery_note_no: 'SJ-00123',
+          delivery_note_photo: 'data:image/jpeg;base64,AAA',
+          receiver_signature: 'data:image/png;base64,BBB',
+          notes: 'Parsial pertama',
+        }),
+      }),
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const formParams = new URLSearchParams(savedRiForm);
+    expect(formParams.get('detailItem[0].warehouseName')).toBe('BUPR');
+    expect(formParams.get('receiveNumber')).toBe('SJ-00123');
+    expect(formParams.get('number')).toBe('LMA - FUEL - RI.2026.12.00012');
+
+    expect(updatedRows).toHaveLength(1);
+    const rawPayload = updatedRows[0].raw_payload as {
+      items?: Array<{ item_no: string; item_name: string; quantity: number; unit_name: string }>;
+      receive_proof?: { warehouse_name: string; received_by_name: string; delivery_note_no: string };
+    };
+    expect(rawPayload.items).toEqual([
+      { item_no: '100001', item_name: 'Fuel (site)', quantity: 10000, unit_name: 'LITER' },
+      { item_no: 'OAT-01', item_name: 'Ongkos Angkut', quantity: 1, unit_name: 'TRIP' },
+    ]);
+    expect(rawPayload.receive_proof).toMatchObject({
+      warehouse_name: 'BUPR',
+      received_by_name: 'Budi Pengawas',
+      delivery_note_no: 'SJ-00123',
+    });
+  });
+
   it('tidak ada kredensial Accurate/Supabase yang di-hardcode di workers/fma/src', () => {
     const srcFiles: string[] = [];
     const walk = (dir: string) => {

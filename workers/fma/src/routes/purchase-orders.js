@@ -144,14 +144,17 @@ export async function handlePurchaseOrders(request, env, { supa, accurate }) {
       return Response.json({ ok: false, error: 'Nomor PO tidak cocok.' }, { status: 400 });
     }
 
-    let warehouseName = String(body.warehouse_name || '').trim();
-    if (!warehouseName && body.warehouse_id) {
+    let warehouseName = '';
+    if (body.warehouse_id) {
       const whRows =
         (await supa.select(
           'warehouses',
           `id=eq.${encodeURIComponent(String(body.warehouse_id))}&select=accurate_warehouse&limit=1`
         )) || [];
       warehouseName = String(whRows[0]?.accurate_warehouse || '').trim();
+    }
+    if (!warehouseName && body.warehouse_name) {
+      warehouseName = String(body.warehouse_name).trim();
     }
     if (!warehouseName) {
       warehouseName = 'BUPR';
