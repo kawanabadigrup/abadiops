@@ -12,6 +12,22 @@ Formatnya:
 
 ---
 
+### 2026-12-30 · Raka (+ Antigravity) · bersama — tampilkan total jam dan rata-rata jam kerja per shift per periode payroll di Monitoring Mekanik
+- Berubah:
+  1. `workers/bersama/monitoring-jam.js`:
+     - Tambahkan `kunciShiftLokal(waktuMs, offsetMs)` (Shift 1 Siang `07:00–18:59`, Shift 2 Malam `19:00–06:59` lintas tengah malam).
+     - Hitung `shifts` & `avgPerShift` per mekanik serta `summaryByPeriod` (`totalHours`, `totalCount`, `totalShifts`, `avgPerShift`) per periode payroll.
+     - Tampilkan ringkasan `⏱️ Total: <totalHours> jam` & `📊 Rata-rata: <avgPerShift> jam/shift` di `#monPeriodBar`, serta badge kedua `📊 <avgPerShift> jam/shift (<shifts> shift)` di setiap kartu mekanik (`.mon-card` KMB & `.mechanic-card` SUM).
+  2. `tests/monitoringJam.test.ts`: tambahkan uji `kunciShiftLokal` (termasuk lintas tengah malam), `shifts`, `avgPerShift`, `summaryByPeriod`, dan rendering DOM `#monPeriodBar` / `.cnt.c-avg` / `.mon-avg-mini`.
+- Verifikasi & Deploy:
+  - `node --check workers/bersama/monitoring-jam.js` OK.
+  - Vitest (`monitoringJam`, `kmbUiProjek`, `sumUiApproval`): **18/18 lulus**.
+  - Dry-run & deploy keempat Worker MAR lulus; `/api/sehat` HTTP 200 semua:
+    - `abadiops-porject-kmb`: `81bc6d5f-81ac-4ae9-b453-13699278e5d5`
+    - `abadiops-kmb`: `608b4c68-2b18-47af-bf10-9c1e941156bf`
+    - `abadiops-kmbbupr`: `9980f353-b91f-4c3c-9776-f7d90625a1c7`
+    - `abadiops-sum`: `d46c88c4-7042-4657-bba1-e7f6e0530243`
+
 ### 2026-12-30 · Raka (+ Antigravity) · fma — tambah unduh PDF 1 klik langsung ke lokal (jsPDF) pada Form Penerimaan Barang
 - Berubah:
   1. `pwa/fma/package.json` & `pwa/fma/package-lock.json`: tambah dependency `jspdf` (di-import dinamis agar tidak membebani bundle awal).

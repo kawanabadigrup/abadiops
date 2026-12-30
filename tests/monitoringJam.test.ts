@@ -7,6 +7,7 @@ import {
   hitungJamKerjaWo,
   hitungJamMonitoringDariGas,
   hitungJamMonitoringDariLayanan,
+  kunciShiftLokal,
   sisipkanJamMonitoringHtml,
 } from '../workers/bersama/monitoring-jam.js';
 import workerKmbProjek from '../workers/kmbprojek/src/index.js';
@@ -136,9 +137,23 @@ describe('monitoring-jam: Working Hours per periode payroll', () => {
     const hasil = hitungJamMonitoringDariGas(mockG, { acuanMs, jumlah: 2 });
     expect(hasil).not.toBeNull();
     expect(hasil?.cutoff).toBe(26);
-    expect(hasil?.byPeriod['2027-01'].M1).toEqual({ hours: 3.5, count: 2 });
-    expect(hasil?.byPeriod['2027-01'].M2).toEqual({ hours: 2, count: 1 });
-    expect(hasil?.byPeriod['2026-12'].M1).toEqual({ hours: 3, count: 1 });
+    expect(hasil?.byPeriod['2027-01'].M1).toEqual({ hours: 3.5, count: 2, shifts: 2, avgPerShift: 1.75 });
+    expect(hasil?.byPeriod['2027-01'].M2).toEqual({ hours: 2, count: 1, shifts: 1, avgPerShift: 2 });
+    expect(hasil?.byPeriod['2026-12'].M1).toEqual({ hours: 3, count: 1, shifts: 1, avgPerShift: 3 });
+    expect(hasil?.summaryByPeriod['2027-01']).toEqual({ totalHours: 5.5, totalCount: 3, totalShifts: 3, avgPerShift: 1.83 });
+    expect(hasil?.summaryByPeriod['2026-12']).toEqual({ totalHours: 3, totalCount: 1, totalShifts: 1, avgPerShift: 3 });
+  });
+
+  it('mengelompokkan shift siang (07:00-18:59) dan shift malam lintas tengah malam (19:00-06:59)', () => {
+    const wib = 7 * 3600 * 1000;
+    // 2026-12-27 08:00 WIB -> S1
+    expect(kunciShiftLokal(Date.parse('2026-12-27T01:00:00Z'), wib)).toBe('2026-12-27#S1');
+    // 2026-12-27 18:30 WIB -> S1
+    expect(kunciShiftLokal(Date.parse('2026-12-27T11:30:00Z'), wib)).toBe('2026-12-27#S1');
+    // 2026-12-27 22:00 WIB -> S2 tanggal 27
+    expect(kunciShiftLokal(Date.parse('2026-12-27T15:00:00Z'), wib)).toBe('2026-12-27#S2');
+    // 2026-12-28 02:00 WIB -> tetap S2 tanggal 27 (lintas tengah malam)
+    expect(kunciShiftLokal(Date.parse('2026-12-27T19:00:00Z'), wib)).toBe('2026-12-27#S2');
   });
 
   it('membaca langsung dari layanan buatLayanan (dedup arsip, mulaiBerlakuMs, tanpa token/email di nameToId)', () => {
@@ -195,9 +210,9 @@ describe('monitoring-jam: Working Hours per periode payroll', () => {
 
     expect(hasil).not.toBeNull();
     expect(hasil?.periods).toHaveLength(6);
-    expect(hasil?.byPeriod['2027-01']['VES-007']).toEqual({ hours: 2, count: 1 });
-    expect(hasil?.byPeriod['2026-12']['VES-007']).toEqual({ hours: 3.5, count: 1 });
-    expect(hasil?.byPeriod['2026-12']['MNT-009']).toEqual({ hours: 3.5, count: 1 });
+    expect(hasil?.byPeriod['2027-01']['VES-007']).toEqual({ hours: 2, count: 1, shifts: 1, avgPerShift: 2 });
+    expect(hasil?.byPeriod['2026-12']['VES-007']).toEqual({ hours: 3.5, count: 1, shifts: 1, avgPerShift: 3.5 });
+    expect(hasil?.byPeriod['2026-12']['MNT-009']).toEqual({ hours: 3.5, count: 1, shifts: 1, avgPerShift: 3.5 });
     expect(hasil?.byPeriod['2026-08']).toEqual({});
     expect(hasil?.nameToId).toEqual({
       'bayu aji': 'VES-007',
@@ -234,8 +249,12 @@ describe('monitoring-jam: Working Hours per periode payroll', () => {
         { kunci: '2026-11', label: '1 Nov – 30 Nov 2026' },
       ],
       byPeriod: {
-        '2026-12': { 'SUM-01': { hours: 4.5, count: 2 } },
-        '2026-11': { 'SUM-01': { hours: 1, count: 1 } },
+        '2026-12': { 'SUM-01': { hours: 4.5, count: 2, shifts: 2, avgPerShift: 2.25 } },
+        '2026-11': { 'SUM-01': { hours: 1, count: 1, shifts: 1, avgPerShift: 1 } },
+      },
+      summaryByPeriod: {
+        '2026-12': { totalHours: 4.5, totalCount: 2, totalShifts: 2, avgPerShift: 2.25 },
+        '2026-11': { totalHours: 1, totalCount: 1, totalShifts: 1, avgPerShift: 1 },
       },
       nameToId: { 'budi santoso': 'SUM-01' },
     };
@@ -256,11 +275,17 @@ describe('monitoring-jam: Working Hours per periode payroll', () => {
     const sel = browser.document.getElementById('monPeriodSelect') as unknown as HTMLSelectElement;
     expect(sel).not.toBeNull();
     expect(sel.options).toHaveLength(2);
+    expect(browser.document.getElementById('monSummaryTotal')?.textContent).toBe('⏱️ Total: 4,5 jam');
+    expect(browser.document.getElementById('monSummaryAvg')?.textContent).toBe('📊 Rata-rata: 2,3 jam/shift');
     expect(browser.document.querySelector('.mon-hours-mini')?.textContent).toBe('⏱️ 4,5 jam (2 WO)');
+    expect(browser.document.querySelector('.mon-avg-mini')?.textContent).toBe('📊 2,3 jam/shift (2 shift)');
 
     sel.value = '2026-11';
     sel.dispatchEvent(new browser.Event('change'));
+    expect(browser.document.getElementById('monSummaryTotal')?.textContent).toBe('⏱️ Total: 1 jam');
+    expect(browser.document.getElementById('monSummaryAvg')?.textContent).toBe('📊 Rata-rata: 1 jam/shift');
     expect(browser.document.querySelector('.mon-hours-mini')?.textContent).toBe('⏱️ 1 jam (1 WO)');
+    expect(browser.document.querySelector('.mon-avg-mini')?.textContent).toBe('📊 1 jam/shift (1 shift)');
   });
 
   it('menyembunyikan tautan Teknis, Koreksi HM, dan Koreksi KM di halaman Monitoring (.navbar tanpa .nav-menu)', () => {
@@ -410,15 +435,25 @@ describe('monitoring-jam: Working Hours per periode payroll', () => {
       return card?.querySelector('.cnt.c-hours')?.textContent || '';
     };
 
-    // Periode berjalan (26 Des 2026 – 25 Jan 2027): BAYU AJI = 2.5 + 1 = 3,5 jam (2 WO), ALAN AROHIM = 0 jam (0 WO)
+    // Periode berjalan (26 Des 2026 – 25 Jan 2027): BAYU AJI = 2.5 + 1 = 3,5 jam (2 WO), 2 shift -> 1,8 jam/shift
     expect(getCardBadge('bayu aji')).toBe('⏱️ 3,5 jam (2 WO)');
     expect(getCardBadge('alan arohim')).toBe('⏱️ 0 jam (0 WO)');
+    expect(browser.document.querySelector('#mechanicGrid .mon-card[data-name="bayu aji"] .cnt.c-avg')?.textContent).toBe(
+      '📊 1,8 jam/shift (2 shift)'
+    );
+    expect(browser.document.getElementById('monSummaryTotal')?.textContent).toBe('⏱️ Total: 3,5 jam');
+    expect(browser.document.getElementById('monSummaryAvg')?.textContent).toBe('📊 Rata-rata: 1,8 jam/shift');
 
     // Ganti ke periode sebelumnya (26 Nov – 25 Des 2026)
     sel.value = '2026-12';
     sel.dispatchEvent(new browser.Event('change'));
     expect(getCardBadge('bayu aji')).toBe('⏱️ 0 jam (0 WO)');
     expect(getCardBadge('alan arohim')).toBe('⏱️ 3 jam (1 WO)');
+    expect(browser.document.querySelector('#mechanicGrid .mon-card[data-name="alan arohim"] .cnt.c-avg')?.textContent).toBe(
+      '📊 3 jam/shift (1 shift)'
+    );
+    expect(browser.document.getElementById('monSummaryTotal')?.textContent).toBe('⏱️ Total: 3 jam');
+    expect(browser.document.getElementById('monSummaryAvg')?.textContent).toBe('📊 Rata-rata: 3 jam/shift');
 
     // Pastikan selector CSS penyembunyi menu cocok dengan link di <nav class="navbar">
     const hiddenRule =

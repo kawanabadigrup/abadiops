@@ -60,6 +60,30 @@ function normalisasiCutoff(cutoffTanggal) {
   return 26;
 }
 
+export function kunciShiftLokal(waktuMs, offsetMs = WIB_OFFSET_MS) {
+  if (!Number.isFinite(waktuMs)) return '';
+  const lokal = new Date(waktuMs + offsetMs);
+  const jam = lokal.getUTCHours();
+  let y = lokal.getUTCFullYear();
+  let m = lokal.getUTCMonth();
+  let d = lokal.getUTCDate();
+  let shift = 'S1';
+
+  if (jam >= 7 && jam < 19) {
+    shift = 'S1';
+  } else {
+    shift = 'S2';
+    // Jam 00:00–06:59 masih termasuk shift malam hari sebelumnya
+    if (jam < 7) {
+      const prev = new Date(Date.UTC(y, m, d - 1));
+      y = prev.getUTCFullYear();
+      m = prev.getUTCMonth();
+      d = prev.getUTCDate();
+    }
+  }
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}#${shift}`;
+}
+
 export function hitungJamKerjaWo(wo, offsetMs = WIB_OFFSET_MS) {
   if (!wo || typeof wo !== 'object') return 0;
   const startMs = keWaktuMs(wo.start_time, offsetMs);
@@ -224,20 +248,42 @@ function hitungJamDariData({
     if (!periode) continue;
 
     const team = teamByWo[woId] || [];
+    const shiftT = keWaktuMs(wo.start_time || wo.end_time || wo.submitted_at, offsetMs);
+    const shiftKey = kunciShiftLokal(shiftT, offsetMs);
     const bucket = byPeriod[periode.kunci];
     for (let t = 0; t < team.length; t += 1) {
       const mid = team[t];
-      if (!bucket[mid]) bucket[mid] = { hours: 0, count: 0 };
+      if (!bucket[mid]) bucket[mid] = { hours: 0, count: 0, shiftSet: new Set() };
       bucket[mid].hours += jam;
       bucket[mid].count += 1;
+      if (shiftKey) bucket[mid].shiftSet.add(shiftKey);
     }
   }
 
+  const summaryByPeriod = {};
   for (const kunci of Object.keys(byPeriod)) {
     const bucket = byPeriod[kunci];
+    let totalHours = 0;
+    let totalCount = 0;
+    let totalShifts = 0;
     for (const mid of Object.keys(bucket)) {
-      bucket[mid].hours = Math.round(bucket[mid].hours * 100) / 100;
+      const raw = bucket[mid];
+      const hours = Math.round(raw.hours * 100) / 100;
+      const count = raw.count;
+      const shifts = raw.shiftSet ? raw.shiftSet.size : 0;
+      const avgPerShift = shifts > 0 ? Math.round((hours / shifts) * 100) / 100 : 0;
+      bucket[mid] = { hours, count, shifts, avgPerShift };
+      totalHours += hours;
+      totalCount += count;
+      totalShifts += shifts;
     }
+    totalHours = Math.round(totalHours * 100) / 100;
+    summaryByPeriod[kunci] = {
+      totalHours,
+      totalCount,
+      totalShifts,
+      avgPerShift: totalShifts > 0 ? Math.round((totalHours / totalShifts) * 100) / 100 : 0,
+    };
   }
 
   return {
@@ -245,6 +291,7 @@ function hitungJamDariData({
     zonaWaktu,
     periods: periods.map((p) => ({ kunci: p.kunci, label: p.label })),
     byPeriod,
+    summaryByPeriod,
     nameToId: bangunNameToId(mechanics),
   };
 }
@@ -310,13 +357,22 @@ export function sisipkanJamMonitoringHtml(html, data) {
 
   const jsonSafe = JSON.stringify(data).replace(/</g, '\\u003c');
   const sisipan = `<style>
-.mon-period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;color:#374151}
+.mon-period-bar{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;color:#374151}
 .mon-period-bar label{font-weight:700;white-space:nowrap}
 .mon-period-bar select{padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#111827;font-size:13px;font-weight:600;cursor:pointer}
+.mon-period-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.mon-summary-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.mon-summary-pill.is-total{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.mon-summary-pill.is-avg{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
 .mon-card-counts .cnt.c-hours{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
 .mon-card-counts .cnt.c-hours.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
-.mon-hours-mini{display:inline-flex;align-items:center;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
-.mon-hours-mini.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
+.mon-card-counts .cnt.c-avg{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.mon-card-counts .cnt.c-avg.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
+.mon-hours-wrap{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
+.mon-hours-mini,.mon-avg-mini{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700}
+.mon-hours-mini{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.mon-avg-mini{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.mon-hours-mini.is-zero,.mon-avg-mini.is-zero{background:#f8fafc;color:#64748b;border:1px solid #e2e8f0}
 </style>
 <script>
 (function(){
@@ -346,15 +402,58 @@ export function sisipkanJamMonitoringHtml(html, data) {
     return DATA.nameToId[nama] || '';
   }
 
+  function hitungSummaryFallback(map) {
+    var totalHours = 0;
+    var totalCount = 0;
+    var totalShifts = 0;
+    for (var mid in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, mid)) continue;
+      var st = map[mid];
+      if (!st) continue;
+      totalHours += Number(st.hours) || 0;
+      totalCount += Number(st.count) || 0;
+      totalShifts += Number(st.shifts) || 0;
+    }
+    totalHours = Math.round(totalHours * 100) / 100;
+    return {
+      totalHours: totalHours,
+      totalCount: totalCount,
+      totalShifts: totalShifts,
+      avgPerShift: totalShifts > 0 ? Math.round((totalHours / totalShifts) * 100) / 100 : 0,
+    };
+  }
+
+  function fmtAngka(n) {
+    var v = Number(n) || 0;
+    if (v <= 0) return '0';
+    return (Math.round(v * 10) / 10).toString().replace('.', ',');
+  }
+
   function terapkanPeriode(kunci) {
     var map = (DATA.byPeriod && DATA.byPeriod[kunci]) || {};
+    var sum = (DATA.summaryByPeriod && DATA.summaryByPeriod[kunci]) || hitungSummaryFallback(map);
+
+    var pillTotal = document.getElementById('monSummaryTotal');
+    if (pillTotal) {
+      pillTotal.title = 'Jumlah total jam kerja seluruh mekanik pada periode payroll ini';
+      pillTotal.textContent = '\\u23f1\\ufe0f Total: ' + fmtJam(sum.totalHours);
+    }
+    var pillAvg = document.getElementById('monSummaryAvg');
+    if (pillAvg) {
+      pillAvg.title = 'Rata-rata jam kerja per shift mekanik pada periode payroll ini (Siang 07:00-18:59, Malam 19:00-06:59)';
+      pillAvg.textContent = '\\ud83d\\udcca Rata-rata: ' + fmtAngka(sum.avgPerShift) + ' jam/shift';
+    }
+
     var cards = document.querySelectorAll('#mechanicGrid .mon-card');
     for (var i = 0; i < cards.length; i++) {
       var card = cards[i];
       var counts = card.querySelector('.mon-card-counts');
       if (!counts) continue;
       var mid = ambilMechId(card);
-      var stat = map[mid] || { hours: 0, count: 0 };
+      var stat = map[mid] || { hours: 0, count: 0, shifts: 0, avgPerShift: 0 };
+      var shifts = Number(stat.shifts) || 0;
+      var avgShift = stat.avgPerShift !== undefined ? Number(stat.avgPerShift) : (shifts > 0 ? (Number(stat.hours) || 0) / shifts : 0);
+
       var badge = counts.querySelector('.cnt.c-hours');
       if (!badge) {
         badge = document.createElement('span');
@@ -363,23 +462,49 @@ export function sisipkanJamMonitoringHtml(html, data) {
       badge.className = 'cnt c-hours' + (Number(stat.hours) > 0 ? '' : ' is-zero');
       badge.title = 'Total Working Hours (Start - Finish per WO) pada periode payroll ini';
       badge.textContent = '\\u23f1\\ufe0f ' + fmtJam(stat.hours) + ' (' + stat.count + ' WO)';
+
+      var avgBadge = counts.querySelector('.cnt.c-avg');
+      if (!avgBadge) {
+        avgBadge = document.createElement('span');
+        counts.appendChild(avgBadge);
+      }
+      avgBadge.className = 'cnt c-avg' + (avgShift > 0 ? '' : ' is-zero');
+      avgBadge.title = 'Rata-rata jam kerja per shift (Siang 07:00-18:59, Malam 19:00-06:59)';
+      avgBadge.textContent = '\\ud83d\\udcca ' + fmtAngka(avgShift) + ' jam/shift (' + shifts + ' shift)';
     }
 
     var sumCards = document.querySelectorAll('#mechanicGrid .mechanic-card');
     for (var j = 0; j < sumCards.length; j++) {
       var sCard = sumCards[j];
       var sMid = ambilMechIdSum(sCard);
-      var sStat = map[sMid] || { hours: 0, count: 0 };
+      var sStat = map[sMid] || { hours: 0, count: 0, shifts: 0, avgPerShift: 0 };
+      var sShifts = Number(sStat.shifts) || 0;
+      var sAvgShift = sStat.avgPerShift !== undefined ? Number(sStat.avgPerShift) : (sShifts > 0 ? (Number(sStat.hours) || 0) / sShifts : 0);
       var sMini = sCard.querySelector('.mon-mini') || sCard.querySelector('.mechanic-card-info');
       if (!sMini) continue;
-      var sBadge = sCard.querySelector('.mon-hours-mini');
+      var wrap = sCard.querySelector('.mon-hours-wrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.className = 'mon-hours-wrap';
+        sMini.appendChild(wrap);
+      }
+      var sBadge = wrap.querySelector('.mon-hours-mini');
       if (!sBadge) {
-        sBadge = document.createElement('div');
-        sMini.appendChild(sBadge);
+        sBadge = document.createElement('span');
+        wrap.appendChild(sBadge);
       }
       sBadge.className = 'mon-hours-mini' + (Number(sStat.hours) > 0 ? '' : ' is-zero');
       sBadge.title = 'Total Working Hours (Start - Finish per WO) pada periode payroll ini';
       sBadge.textContent = '\\u23f1\\ufe0f ' + fmtJam(sStat.hours) + ' (' + sStat.count + ' WO)';
+
+      var sAvgBadge = wrap.querySelector('.mon-avg-mini');
+      if (!sAvgBadge) {
+        sAvgBadge = document.createElement('span');
+        wrap.appendChild(sAvgBadge);
+      }
+      sAvgBadge.className = 'mon-avg-mini' + (sAvgShift > 0 ? '' : ' is-zero');
+      sAvgBadge.title = 'Rata-rata jam kerja per shift (Siang 07:00-18:59, Malam 19:00-06:59)';
+      sAvgBadge.textContent = '\\ud83d\\udcca ' + fmtAngka(sAvgShift) + ' jam/shift (' + sShifts + ' shift)';
     }
   }
 
@@ -401,9 +526,21 @@ export function sisipkanJamMonitoringHtml(html, data) {
       opt.textContent = p.label + (i === 0 ? ' (berjalan)' : '');
       sel.appendChild(opt);
     }
+    var summaryWrap = document.createElement('div');
+    summaryWrap.className = 'mon-period-summary';
+    var pillTotal = document.createElement('span');
+    pillTotal.id = 'monSummaryTotal';
+    pillTotal.className = 'mon-summary-pill is-total';
+    var pillAvg = document.createElement('span');
+    pillAvg.id = 'monSummaryAvg';
+    pillAvg.className = 'mon-summary-pill is-avg';
+    summaryWrap.appendChild(pillTotal);
+    summaryWrap.appendChild(pillAvg);
+
     sel.addEventListener('change', function(){ terapkanPeriode(sel.value); });
     bar.appendChild(lbl);
     bar.appendChild(sel);
+    bar.appendChild(summaryWrap);
     grid.parentNode.insertBefore(bar, grid);
     terapkanPeriode(sel.value);
   }
