@@ -1260,7 +1260,7 @@ function openApproveForm(woId) {
   aOvHitungDurasi();
   var _ovB = document.getElementById('ovBody'); if (_ovB) _ovB.style.display = 'none';
   var _ovA = document.getElementById('ovArrow'); if (_ovA) _ovA.textContent = '▸';
-  // Server hanya menerima override dari L1 & L2, jadi panelnya tidak ditampilkan ke foreman approver.
+  // Server hanya menerima override dari L1 & L2, jadi panel ini dan tombol ✏️ Edit tidak ditampilkan ke foreman approver.
   var _ovBox = document.querySelector('#approveModal .ovBox'); if (_ovBox) _ovBox.style.display = (S.role === 'foreman_approver') ? 'none' : '';
   renderOverrideLog(a);                        // riwayat override (siapa & apa)
   aOvRenderTeam(a.team || []); // editor tim override — prefilled tim saat ini
@@ -2533,7 +2533,7 @@ function sumOpenDetailModal(woId) {
         '<button type="button" class="sum-detail-foot-btn danger" onclick="closeModal(\'woDetailModal\'); queueRejectTransfer(\'' + esc(sid) + '\')">❌ Tolak Transfer</button>';
     } else {
       footEl.innerHTML =
-        '<button type="button" class="sum-detail-foot-btn edit" onclick="closeModal(\'woDetailModal\'); sumQuickEditWo(\'' + esc(sid) + '\')">✏️ Edit</button>' +
+        (S.role === 'foreman_approver' ? '' : '<button type="button" class="sum-detail-foot-btn edit" onclick="closeModal(\'woDetailModal\'); sumQuickEditWo(\'' + esc(sid) + '\')">✏️ Edit</button>') +
         '<button type="button" class="sum-detail-foot-btn primary" onclick="closeModal(\'woDetailModal\'); openApproveForm(\'' + esc(sid) + '\')">✓ Approve</button>';
     }
   }
@@ -2668,7 +2668,7 @@ function renderPendingList(list, options) {
           '<button type="button" class="sum-action-secondary" onclick="event.stopPropagation(); queueRejectTransfer(\''+esc(woId)+'\')">❌ Tolak</button>';
       } else {
         actionsColHtml += '<button type="button" class="sum-action-button" onclick="event.stopPropagation(); openApproveForm(\''+esc(woId)+'\')">✓ Approve</button>' +
-          '<button type="button" class="sum-action-neutral" onclick="event.stopPropagation(); sumQuickEditWo(\''+esc(woId)+'\')">✏️ Edit</button>' +
+          (S.role === 'foreman_approver' ? '' : '<button type="button" class="sum-action-neutral" onclick="event.stopPropagation(); sumQuickEditWo(\''+esc(woId)+'\')">✏️ Edit</button>') +
           '<button type="button" class="sum-action-secondary" onclick="event.stopPropagation(); sumQuickRejectWo(\''+esc(woId)+'\')">✗ Tolak</button>';
         if (bolehCancelWoKlien(S.role, wo.status)) {
           actionsColHtml += '<button type="button" class="sum-action-secondary" onclick="event.stopPropagation(); openCancelForm(\''+esc(woId)+'\',\''+esc(String(wo.wo_number))+'\')">🚫 Batal</button>';
