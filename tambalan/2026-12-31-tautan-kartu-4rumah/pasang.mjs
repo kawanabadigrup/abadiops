@@ -228,9 +228,24 @@ const tautan = (halaman, server) => ({ nama: 'tautan mekanik', sudah: (H) => H.M
 const TAUTAN_KMB = tautan(HALAMAN_KMB, SERVER_KMB);
 const FOREMAN_SUM = { nama: 'Monitoring foreman tanpa poin', sudah: (H) => H.Approval.includes('canAccessDashboard('),
   halaman: { Approval: APPROVAL_SUM, MechanicDashboard: MONITORING_SUM }, server: SERVER_FOREMAN };
+const CREATE_WO_FOREMAN_SUM = {
+  nama: 'Create WO foreman tanpa Estimated Points',
+  sudah: (H) => H.WorkOrder.includes("user.role !== 'foreman'"),
+  halaman: {
+    WorkOrder: [
+      ['sembunyikan Estimated Points untuk foreman saja',
+        `            '<div class="preview-item"><span class="preview-label">Estimated Points:</span><span class="preview-value preview-muted preview-est">-</span></div>' +\n`,
+        `            <? if (user.role !== 'foreman') { ?>'<div class="preview-item"><span class="preview-label">Estimated Points:</span><span class="preview-value preview-muted preview-est">-</span></div>' +<? } ?>\n`],
+      ['guard updatePreview saat .preview-est tidak dirender',
+        `      var est = blockEl.querySelector('.preview-est');\n      if (wcFactor !== null && unitFactor > 0 && basePoints > 0) {`,
+        `      var est = blockEl.querySelector('.preview-est');\n      if (!est) return;\n      if (wcFactor !== null && unitFactor > 0 && basePoints > 0) {`],
+    ],
+  },
+  server: [],
+};
 
 const RUMAH = {
-  sum: ['SUM', [tautan(HALAMAN_SUM, SERVER_SUM), FOREMAN_SUM]],
+  sum: ['SUM', [tautan(HALAMAN_SUM, SERVER_SUM), FOREMAN_SUM, CREATE_WO_FOREMAN_SUM]],
   kmb: ['KMB TRA', [TAUTAN_KMB]],
   kmbprojek: ['KMB Projek', [TAUTAN_KMB]],
   kmbbupr: ['BUPR', [TAUTAN_KMB]],
