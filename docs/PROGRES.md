@@ -17,7 +17,7 @@ Formatnya:
   1. Monitoring web terbuka untuk `foreman_approver` (dulu menunya tampil, lalu dialihkan ke Create WO).
   2. Poin dan rupiah di daftar Approved dan rincian WO Monitoring tidak lagi dikirim server ke `foreman` dan `foreman_approver`. L1 dan L2 tidak berubah.
   3. Approvals untuk `foreman_approver`: menu Dashboard dan Reports serta tombol Override tidak tampil lagi, label perannya dibetulkan dari "Mechanic". `workers/sum/src/ui-approval.js` dibuat ulang.
-  4. PWA SUM: panel Override di kotak Approve tidak tampil untuk `foreman_approver`, cache `mar-sum-v55`.
+  4. PWA SUM: tombol ✏️ Edit (daftar dan rincian WO) dan panel Override di kotak Approve tidak tampil untuk `foreman_approver`, cache `mar-sum-v56`.
   5. Butir 1 dan 2 lewat skrip `tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` yang sama dengan entri di bawah.
 - Verifikasi (data palsu, di laptop): jawaban server tiap peran dibandingkan dengan versi tayang, 248/248 (L1, L2, dan API aplikasi HP sama persis). Edge: 91 klik menu sebagai L1, L2, foreman, dan foreman approver, tidak ada yang dialihkan; uji tautan SUM 67/67; approve lewat aplikasi HP tetap diterima. `uji-serahan-token.mjs` 32/32. Vitest `sumUiApproval` 8/8. `wrangler deploy --dry-run` SUM lolos.
 - Belum selesai / berikutnya: sama dengan entri di bawah.
