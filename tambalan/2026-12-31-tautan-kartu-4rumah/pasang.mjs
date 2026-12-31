@@ -243,9 +243,21 @@ const CREATE_WO_FOREMAN_SUM = {
   },
   server: [],
 };
+const BADGE_FOREMAN_APPROVER_WO_SUM = {
+  nama: 'Create WO badge foreman approver',
+  sudah: (H) => H.WorkOrder.includes('Foreman Approver'),
+  halaman: {
+    WorkOrder: [
+      ['label peran foreman approver di navbar Create WO',
+        `      <? } else if (user.role === 'foreman') { ?><span style="background:#d1fae5;color:#047857;padding:0.25rem 0.6rem;border-radius:12px;font-weight:700;font-size:0.7rem;text-transform:uppercase;">Foreman</span>\n`,
+        `      <? } else if (user.role === 'foreman') { ?><span style="background:#d1fae5;color:#047857;padding:0.25rem 0.6rem;border-radius:12px;font-weight:700;font-size:0.7rem;text-transform:uppercase;">Foreman</span>\n      <? } else if (user.role === 'foreman_approver') { ?><span style="background:#d1fae5;color:#047857;padding:0.25rem 0.6rem;border-radius:12px;font-weight:700;font-size:0.7rem;text-transform:uppercase;">Foreman Approver</span>\n`],
+    ],
+  },
+  server: [],
+};
 
 const RUMAH = {
-  sum: ['SUM', [tautan(HALAMAN_SUM, SERVER_SUM), FOREMAN_SUM, CREATE_WO_FOREMAN_SUM]],
+  sum: ['SUM', [tautan(HALAMAN_SUM, SERVER_SUM), FOREMAN_SUM, CREATE_WO_FOREMAN_SUM, BADGE_FOREMAN_APPROVER_WO_SUM]],
   kmb: ['KMB TRA', [TAUTAN_KMB]],
   kmbprojek: ['KMB Projek', [TAUTAN_KMB]],
   kmbbupr: ['BUPR', [TAUTAN_KMB]],

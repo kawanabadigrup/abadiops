@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-31 · Raka (+ Antigravity) · sum — tambah badge Foreman Approver di navbar Create WO
+- Berubah:
+  1. `tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` & `README.md`: tambah paket `BADGE_FOREMAN_APPROVER_WO_SUM` untuk menampilkan badge hijau `Foreman Approver` di navbar halaman Create WO (`HTML.WorkOrder`) MAR SUM.
+  2. Dipasang ke `workers/sum/gas/gas-kamar.js` lokal dan di-deploy ulang ke `abadiops-sum` (`sum.abadiops.com`, Version ID `a935b344-404d-4cc5-b077-13c023d50032`).
+- Verifikasi: `pasang.mjs --periksa sum` pas; uji render templat `WorkOrder` (`foreman_approver`: `hasFA: true`, `hasEstimated: true`; `foreman`: `hasF: true`, `hasEstimated: false`; L1/L2 unchanged); `node --check` OK; `wrangler deploy --dry-run` exit 0; `/api/sehat` HTTP 200.
+- Belum selesai / berikutnya: selesai.
+
 ### 2026-12-31 · Raka (+ Antigravity) · bersama / sum — sembunyikan Estimated Points di Create WO khusus foreman & deploy 4 rumah
 - Berubah:
   1. `tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` & `README.md`: tambah paket `CREATE_WO_FOREMAN_SUM` untuk menyembunyikan baris `Estimated Points` di kotak Preview halaman Create WO MAR SUM **khusus** peran `foreman` (beserta penjaga `if (!est) return;` di `updatePreview`). Peran `foreman_approver`, `supervisor` (L1), dan `superintendent` (L2) tidak berubah.

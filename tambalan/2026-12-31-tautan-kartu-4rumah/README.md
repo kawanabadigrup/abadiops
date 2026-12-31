@@ -21,7 +21,7 @@ Disiapkan Claude atas permintaan Gabriel, 31 Des 2026, di branch `tautan-kartu-4
 - **Poin dan rupiah** di daftar Approved dan rincian WO Monitoring tidak lagi dikirim server ke `foreman` dan `foreman_approver` (`bolehLihatPoin`), jadi bukan sekadar disembunyikan. Untuk L1 dan L2 tidak ada yang berubah.
 - **Approvals** untuk `foreman_approver`: menu Dashboard dan Reports serta tombol Override tidak tampil lagi. Label perannya dibetulkan dari "Mechanic".
 - **Aplikasi HP** untuk `foreman_approver`: panel Override di kotak Approve tidak tampil lagi. Versi cache naik ke `mar-sum-v55`.
-- **Create WO** untuk `foreman` saja: baris `Estimated Points` disembunyikan di kotak Preview (`foreman_approver`, `supervisor`/L1, dan `superintendent`/L2 tidak berubah).
+- **Create WO** untuk `foreman` saja: baris `Estimated Points` disembunyikan di kotak Preview (`foreman_approver`, `supervisor`/L1, dan `superintendent`/L2 tidak berubah). Badge hijau `Foreman Approver` juga ditambahkan di navbar Create WO untuk `foreman_approver`.
 
 Monitoring diubah oleh skrip pasang. Approvals (`workers/sum/src/ui-approval.js`) dan aplikasi HP (`pwa/sum/`) sudah ada di branch ini dan ikut tayang saat Worker SUM dideploy, jadi `kompilasi-web-sum.mjs` tidak perlu dijalankan.
 
