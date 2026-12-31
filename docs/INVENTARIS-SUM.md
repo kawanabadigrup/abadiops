@@ -42,7 +42,7 @@ SUM tidak punya section. Semua approver melihat semua WO.
 | `supervisor` | ya | L1 | ya | ya | |
 | `superintendent` | ya | L2 | ya | ya | Satu-satunya yang melihat poin |
 | `foreman` | ya | tidak | tidak | ya | Boleh mengisi pekerjaan atas nama mekanik. Boleh membatalkan WO sebelum L1 approve |
-| `foreman_approver` | ya | L1 | tidak | **tidak** | Boleh membatalkan WO sebelum L1 approve. Tidak menerima kartu WO kadaluwarsa |
+| `foreman_approver` | ya | L1 | tidak | ya | Monitoring web sejak 31 Des 2026, tanpa poin. Boleh membatalkan WO sebelum L1 approve. Tidak menerima kartu WO kadaluwarsa |
 
 Gerbangnya ada di `Constants.js`: `canAccessDashboard`, `canAccessReports`, `canAccessApprovals`, `canAccessCreateWO`, `canAccessMyWork`, `isApproverRole`, dan `isWoCreatorRole`.
 

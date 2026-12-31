@@ -128,6 +128,47 @@ describe('SUM Approval compact UI and bulk queue', () => {
     expect(browser.document.getElementById('approveModal')?.closest('#pendingGrid')).toBeNull();
   });
 
+  it('hides the menus and the Override button that the server refuses for a foreman approver', () => {
+    const halamanUntuk = (role: string) => {
+      const layanan = (buatLayanan as any)({
+        zonaSkrip: 'Asia/Makassar',
+        html: bundelSumApproval.HTML,
+        sheets: {
+          ApiTokens: {
+            headers: ['token', 'email', 'active', 'created_at', 'mechanic_id'],
+            tanggal: [false, false, false, true, false],
+            rows: [['token-uji', 'orang@sum.test', true, '2026-12-01T00:00:00Z', 'ORANG-UJI']],
+          },
+          Config_Mechanics: {
+            headers: ['mechanic_id', 'mechanic_name', 'email', 'role', 'section', 'active'],
+            tanggal: [false, false, false, false, false, false],
+            rows: [['ORANG-UJI', 'Orang Uji', 'orang@sum.test', role, '', true]],
+          },
+          WorkOrders: {
+            headers: ['id', 'wo_number', 'component_id', 'unit_id', 'status', 'work_condition', 'actual_hours', 'created_by', 'created_at', 'submitted_at'],
+            tanggal: [false, false, false, false, false, false, false, false, true, true],
+            rows: [['wo-uji', 'WO-UJI-001', 'COM-UJI', 'UNIT-UJI', 'pending_supervisor', 'normal', 1, 'orang@sum.test', '2026-12-31T01:00:00Z', '2026-12-31T02:00:00Z']],
+          },
+        },
+      });
+      const html: string = (bundelSumApproval.gasKamar(layanan) as any)
+        .doGet({ parameter: { page: 'approvals', token: 'token-uji' } }).getContent();
+      const kartu = buatJendela(html).document.querySelector('.wo-actions');
+      return {
+        menu: [...html.matchAll(/\?page=(\w+)" class="nav-link/g)].map((m) => m[1]),
+        tombol: [...(kartu?.querySelectorAll('button') ?? [])].map((t) => t.className.replace(/^btn btn-/, '')),
+      };
+    };
+    expect(halamanUntuk('foreman_approver')).toEqual({
+      menu: ['create', 'mechanic', 'approvals', 'cancel'],
+      tombol: ['cancel-wo', 'approve', 'reject'],
+    });
+    expect(halamanUntuk('supervisor')).toEqual({
+      menu: ['dashboard', 'create', 'mechanic', 'approvals', 'reports'],
+      tombol: ['edit', 'cancel-wo', 'approve', 'reject'],
+    });
+  });
+
   it('filters today by Makassar calendar date without hiding older pending approvals permanently', () => {
     const browser = buatJendela(
       '<button id="sumFilterToday"></button><span id="sumTodayCount"></span>' +

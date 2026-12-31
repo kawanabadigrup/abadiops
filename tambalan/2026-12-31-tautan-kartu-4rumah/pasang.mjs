@@ -1,4 +1,7 @@
-// Pasang perbaikan tautan kartu mekanik (layar Monitoring) ke workers/<rumah>/gas/gas-kamar.js keempat rumah.
+// Pasang ke workers/<rumah>/gas/gas-kamar.js:
+//   keempat rumah: tautan mekanik di Monitoring tidak lagi membawa token yang melihat
+//   SUM saja:      Monitoring dibuka untuk foreman approver, poin di Monitoring hanya untuk L1 & L2,
+//                  dan foreman approver tidak lagi melihat menu/tombol yang pasti ditolak server
 //
 // gas-kamar.js tidak ada di git, jadi perubahannya ditaruh di sini sebagai potongan lama → baru.
 //
@@ -8,7 +11,7 @@
 //   node tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs sum kmb      rumah tertentu saja
 //
 // Semua rumah diperiksa dulu; kalau satu potongan saja tidak pas, TIDAK ADA berkas yang diubah.
-// Aman dijalankan ulang. Tidak commit, tidak deploy.
+// Aman dijalankan ulang: yang sudah terpasang dilewati. Tidak commit, tidak deploy.
 import fs from 'node:fs'; import path from 'node:path';
 import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -151,11 +154,86 @@ const SERVER_KMB = [['server tidak lagi menerima ?back=',
   // mekanik (token sendiri hilang) → token approver dibawa lewat param ?back=
 ${TERIMA_BACK}`, TANPA_BACK], GLOBAL_BACK];
 
+// ── Foreman & foreman approver, SUM ────────────────────────────────────────
+// Halaman Approval hanya boleh memakai nama yang sudah dikenal gas-kamar.js yang tayang: workers/sum/src/ui-approval.js
+// dibuat dari halaman ini dan ikut git, jadi harus tetap jalan walau Worker dideploy sebelum skrip ini dijalankan.
+const menu = (halaman, teks, izin) => {
+  const link = `<a href="<?= getScriptUrl() ?>?page=${halaman}" class="nav-link" target="_top">${teks}</a>`;
+  return [`menu ${teks}`, `      ${link}\n`, `      <? if (${izin}(user.role)) { ?>${link}<? } ?>\n`];
+};
+const PENSIL = `<button class="btn btn-edit" onclick="openEditModal('<?= wo.id ?>')" title="Edit Override (base/target/tim mekanik)">✏️ Override</button>`;
+const APPROVAL_SUM = [
+  menu('dashboard', 'Dashboard', 'canAccessDashboard'), menu('reports', 'Reports', 'canAccessReports'),
+  ['label peran foreman approver (tadinya "Mechanic")',
+    `      <? } else { ?><span class="badge badge-blue">Mechanic</span><? } ?>
+`,
+    `      <? } else if (user.role === 'foreman_approver') { ?><span class="badge" style="background:#d1fae5;color:#047857;">Foreman Approver</span><? } ?>
+`],
+  ['tombol Override (server hanya menerima dari L1 & L2)', PENSIL, `<? if (user.role !== 'foreman_approver') { ?>${PENSIL}<? } ?>`],
+];
+const LABEL_FOREMAN = (syarat, teks) => `        <? } else if (user.role === '${syarat}') { ?><span style="background:#d1fae5;color:#047857;padding:0.25rem 0.6rem;border-radius:12px;font-weight:700;font-size:0.7rem;text-transform:uppercase;">${teks}</span>
+`;
+const MONITORING_SUM = [
+  ['label peran foreman approver', LABEL_FOREMAN('foreman', 'Foreman'), LABEL_FOREMAN('foreman', 'Foreman') + LABEL_FOREMAN('foreman_approver', 'Foreman Approver')],
+  ['poin di daftar Approved: hanya bila dikirim server', `else if (d.kategori === 'approved') chip =`, `else if (d.kategori === 'approved' && w.final_points !== null) chip =`],
+  ['base points di detail WO: hanya bila dikirim server',
+    `          monKv('Base points', (k.effective_base_points || 0) + (sumber[k.effective_base_points_source] || '')) +
+`,
+    `          (k.effective_base_points === undefined ? '' : monKv('Base points', (k.effective_base_points || 0) + (sumber[k.effective_base_points_source] || ''))) +
+`],
+];
+const SERVER_FOREMAN = [
+  ['keterangan peran foreman approver', `// buat WO + approval L1; TANPA dashboard/reports/my-work`, `// buat WO + approval L1 + Monitoring tanpa poin; TANPA dashboard/reports`],
+  ['Monitoring terbuka untuk foreman approver', `return r !== ROLES.FOREMAN_APPROVER; }  // foreman_approver: hanya create + approval`,
+    `return !!r; }  // semua peran; foreman_approver ikut sejak 31 Des 2026 (Monitoring tanpa poin)`],
+  ['keterangan pengalihan Monitoring', `  // foreman_approver: hanya Create WO + Approval (My Work ditutup, termasuk via URL)
+`, ''],
+  ['keterangan daftar & detail Monitoring', ` * canAccessMyWork & bukan mekanik) — Supervisor, PM, Foreman. Di PWA tab
+`, ` * canAccessMyWork & bukan mekanik) — Supervisor, PM, Foreman, Foreman Approver. Di PWA tab
+`],
+  ['daftar & detail Monitoring untuk foreman approver, dan siapa yang boleh melihat poin',
+    `  return r === ROLES.SUPERVISOR || r === ROLES.SUPERINTENDENT || r === ROLES.FOREMAN;
+}
+`,
+    `  return r === ROLES.SUPERVISOR || r === ROLES.SUPERINTENDENT || r === ROLES.FOREMAN || r === ROLES.FOREMAN_APPROVER;
+}
+/** Poin & rupiah di Monitoring hanya untuk L1 & L2 (permintaan Gabriel, 31 Des 2026). */
+function bolehLihatPoin(role) { /* penjaga-run */ if (typeof wajibMasukSah_ === 'function') wajibMasukSah_(arguments[0]);
+  var r = role ? String(role).toLowerCase().trim() : '';
+  return r === ROLES.SUPERVISOR || r === ROLES.SUPERINTENDENT;
+}
+`],
+  ['daftar Approved tanpa poin', `final_points: (kategori === 'approved') ? (parseFloat(wo.final_points) || 0) : null`,
+    `final_points: (kategori === 'approved' && bolehLihatPoin(user.role)) ? (parseFloat(wo.final_points) || 0) : null`],
+  ['detail WO: poin & rupiah per orang', `    if (k.final_points !== null || String(wo.status) === 'cancelled') {
+`, `    if (bolehLihatPoin(user.role) && (k.final_points !== null || String(wo.status) === 'cancelled')) {
+`],
+  ['detail WO: poin lainnya', `    // Tanpa email: kolom pelaku diganti nama yang sudah ada di kartu.
+`, `    // Selain L1 & L2, poin tidak dikirim sama sekali (bukan sekadar disembunyikan di layar).
+    if (!bolehLihatPoin(user.role)) {
+      ['final_points', 'effective_base_points', 'effective_base_points_source', 'override_base_points_supervisor',
+       'override_base_points_superintendent', 'has_spv_override_bp', 'has_supt_override_bp'].forEach(function (f) { delete k[f]; });
+      delete k.component.base_points;
+      k.override_summary.forEach(function (o) { o.changes = o.changes.filter(function (c) { return c.field !== 'base_points'; }); });
+      k.override_summary = k.override_summary.filter(function (o) { return o.changes.length; });
+    }
+
+    // Tanpa email: kolom pelaku diganti nama yang sudah ada di kartu.
+`],
+];
+
+// ── Paket: sudah = tanda sudah terpasang, sisa = tidak boleh tertinggal ────
+const tautan = (halaman, server) => ({ nama: 'tautan mekanik', sudah: (H) => H.MechanicDashboard.includes('tokenKembali('),
+  halaman: { MechanicDashboard: halaman }, server, sisa: /backToken|BACK_TOKEN|urlWithBack|&back=/ });
+const TAUTAN_KMB = tautan(HALAMAN_KMB, SERVER_KMB);
+const FOREMAN_SUM = { nama: 'Monitoring foreman tanpa poin', sudah: (H) => H.Approval.includes('canAccessDashboard('),
+  halaman: { Approval: APPROVAL_SUM, MechanicDashboard: MONITORING_SUM }, server: SERVER_FOREMAN };
+
 const RUMAH = {
-  sum: ['SUM', HALAMAN_SUM, SERVER_SUM],
-  kmb: ['KMB TRA', HALAMAN_KMB, SERVER_KMB],
-  kmbprojek: ['KMB Projek', HALAMAN_KMB, SERVER_KMB],
-  kmbbupr: ['BUPR', HALAMAN_KMB, SERVER_KMB],
+  sum: ['SUM', [tautan(HALAMAN_SUM, SERVER_SUM), FOREMAN_SUM]],
+  kmb: ['KMB TRA', [TAUTAN_KMB]],
+  kmbprojek: ['KMB Projek', [TAUTAN_KMB]],
+  kmbbupr: ['BUPR', [TAUTAN_KMB]],
 };
 
 function ganti(isi, daftar) {
@@ -167,21 +245,23 @@ function ganti(isi, daftar) {
   return isi;
 }
 
-/** Isi gas-kamar.js yang baru, atau null kalau sudah terpasang. */
-function tambal(asli, halaman, server) {
+/** Isi gas-kamar.js sesudah satu paket, atau null kalau paket itu sudah terpasang. */
+function tambal(asli, paket) {
   const baris = asli.split('\n').find((b) => b.startsWith('export const HTML = '));
   if (!baris) throw new Error('baris HTML tidak ketemu');
-  const html = JSON.parse(baris.trim().replace(/^export const HTML = /, '').replace(/;$/, '')).MechanicDashboard;
-  if (html.includes('tokenKembali(')) return null;
-  const htmlBaru = ganti(html, halaman);
-  // HTML mentah dan hasil kompilasinya diganti bersama, supaya tidak pernah berbeda.
-  const hasil = ganti(ganti(asli, server), [
-    ['halaman (mentah)', JSON.stringify(html), JSON.stringify(htmlBaru)],
-    ['halaman (kompilasi)', `"MechanicDashboard": ${kompilasiTemplat(html).sumber}`, `"MechanicDashboard": ${kompilasiTemplat(htmlBaru).sumber}`],
-  ]);
-  const sisa = hasil.match(/backToken|BACK_TOKEN|urlWithBack|&back=/);
+  const HTML = JSON.parse(baris.trim().replace(/^export const HTML = /, '').replace(/;$/, ''));
+  if (paket.sudah(HTML)) return null;
+  let hasil = ganti(asli, paket.server);
+  for (const [nama, daftar] of Object.entries(paket.halaman)) {
+    const lama = HTML[nama], baru = ganti(lama, daftar);
+    // HTML mentah dan hasil kompilasinya diganti bersama, supaya tidak pernah berbeda.
+    hasil = ganti(hasil, [
+      [`${nama} (mentah)`, JSON.stringify(lama), JSON.stringify(baru)],
+      [`${nama} (kompilasi)`, `"${nama}": ${kompilasiTemplat(lama).sumber}`, `"${nama}": ${kompilasiTemplat(baru).sumber}`],
+    ]);
+  }
+  const sisa = paket.sisa && hasil.match(paket.sisa);
   if (sisa) throw new Error(`masih ada sisa ${sisa[0]}`);
-  execFileSync(process.execPath, ['--input-type=module', '--check'], { input: hasil });
   return hasil;
 }
 
@@ -192,17 +272,18 @@ try {
   if (asing.length) throw new Error(`rumah tidak dikenal: ${asing.join(', ')} (pilihan: ${Object.keys(RUMAH).join(', ')})`);
   const tulis = [];
   for (const kode of pilih.length ? pilih : Object.keys(RUMAH)) {
-    const [nama, halaman, server] = RUMAH[kode]; sekarang = `${nama}: `;
+    const [nama, paket] = RUMAH[kode]; sekarang = `${nama}: `;
     const relatif = `workers/${kode}/gas/gas-kamar.js`, berkas = path.join(AKAR, relatif);
     if (!fs.existsSync(berkas)) throw new Error(`${relatif} tidak ada di laptop ini`);
-    const hasil = tambal(fs.readFileSync(berkas, 'utf8'), halaman, server);
-    console.log(`${nama.padEnd(10)} ${hasil === null ? 'sudah terpasang' : 'pas, sintaks OK'}`);
-    if (hasil !== null) tulis.push([berkas, hasil]);
+    let isi = fs.readFileSync(berkas, 'utf8'); const dipasang = [];
+    for (const p of paket) { const hasil = tambal(isi, p); if (hasil !== null) { isi = hasil; dipasang.push(p.nama); } }
+    if (dipasang.length) { execFileSync(process.execPath, ['--input-type=module', '--check'], { input: isi }); tulis.push([berkas, isi]); }
+    console.log(`${nama.padEnd(10)} ${dipasang.length ? `pas, sintaks OK (${dipasang.join(' + ')})` : 'sudah terpasang'}`);
   }
   sekarang = '';
   if (periksa) console.log('Mode periksa, tidak ada yang diubah.');
   else if (!tulis.length) console.log('Tidak ada yang perlu diubah.');
-  else { for (const [berkas, hasil] of tulis) fs.writeFileSync(berkas, hasil); console.log(`Terpasang di ${tulis.length} rumah. Lanjut deploy Worker-nya.`); }
+  else { for (const [berkas, hasil] of tulis) fs.writeFileSync(berkas, hasil); console.log(`Terpasang di ${tulis.length} rumah. Lanjut deploy Worker rumah itu.`); }
 } catch (e) {
   console.error(`Dibatalkan, tidak ada yang diubah. ${sekarang}${e.message}`); process.exitCode = 1;
 }

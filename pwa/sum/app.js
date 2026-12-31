@@ -1260,6 +1260,8 @@ function openApproveForm(woId) {
   aOvHitungDurasi();
   var _ovB = document.getElementById('ovBody'); if (_ovB) _ovB.style.display = 'none';
   var _ovA = document.getElementById('ovArrow'); if (_ovA) _ovA.textContent = '▸';
+  // Server hanya menerima override dari L1 & L2, jadi panelnya tidak ditampilkan ke foreman approver.
+  var _ovBox = document.querySelector('#approveModal .ovBox'); if (_ovBox) _ovBox.style.display = (S.role === 'foreman_approver') ? 'none' : '';
   renderOverrideLog(a);                        // riwayat override (siapa & apa)
   aOvRenderTeam(a.team || []); // editor tim override — prefilled tim saat ini
   document.getElementById('aReason').value='';
