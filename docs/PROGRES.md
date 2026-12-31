@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-31 · Gabriel (+ Claude) · bersama — tautan mekanik di Monitoring tidak lagi membawa token yang melihat (4 rumah)
+- Berubah:
+  1. `tambalan/2026-12-31-tautan-kartu-4rumah/`: skrip pasang untuk `workers/{sum,kmb,kmbprojek,kmbbupr}/gas/gas-kamar.js` (gitignored). Tautan dan alamat mekanik tidak lagi memuat `&back=<token L1/L2/foreman>`; tokennya disimpan di `sessionStorage` tab itu saja, dan server tidak lagi menerima `?back=`.
+  2. Tombol "Kembali ke Monitoring" di SUM (sebelumnya `href` kosong) sekarang jalan.
+- Verifikasi (data palsu, di laptop): Edge tanpa jendela, 152/152 lulus di keempat rumah (L1, L2, foreman, mekanik; termasuk kirim kerja); versi tayang gagal di titik yang bocor. Halaman lain keluarannya sama persis. `wrangler deploy --dry-run` keempat Worker lolos.
+- Belum selesai / berikutnya: jalankan `node tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs`, lalu deploy keempat Worker (lihat README-nya). Sesudah itu baru ganti token L1/L2/foreman. Kalau membundel ulang dari GAS, jalankan skripnya lagi.
+
 ### 2026-12-30 · Raka (+ Antigravity) · bersama — sejajarkan badge total jam & rata-rata shift pada baris tersendiri di semua kartu Monitoring
 - Berubah:
   1. `workers/bersama/monitoring-jam.js`: bungkus `.cnt.c-hours` dan `.cnt.c-avg` dalam `<div class="mon-hours-row">` (`flex-basis: 100%`) sehingga keduanya selalu tampil berdampingan rapi pada baris kedua di semua kartu `.mon-card`.
