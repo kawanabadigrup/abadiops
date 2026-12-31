@@ -12,6 +12,18 @@ Formatnya:
 
 ---
 
+### 2026-12-31 · Raka (+ Antigravity) · bersama / sum — sembunyikan Estimated Points di Create WO khusus foreman & deploy 4 rumah
+- Berubah:
+  1. `tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` & `README.md`: tambah paket `CREATE_WO_FOREMAN_SUM` untuk menyembunyikan baris `Estimated Points` di kotak Preview halaman Create WO MAR SUM **khusus** peran `foreman` (beserta penjaga `if (!est) return;` di `updatePreview`). Peran `foreman_approver`, `supervisor` (L1), dan `superintendent` (L2) tidak berubah.
+  2. Menjalankan `node tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` ke keempat `workers/{sum,kmb,kmbprojek,kmbbupr}/gas/gas-kamar.js` lokal.
+  3. Deploy keempat Worker produksi:
+     - `abadiops-sum` (`sum.abadiops.com`): `27a2b2b4-6fea-4e49-a4b9-375506baa50e`
+     - `abadiops-kmb` (`kmbtra.abadiops.com`): `3f740ce5-4809-450b-a0b8-41229c836b2b`
+     - `abadiops-porject-kmb` (`kmbprojek.abadiops.com`): `a702f481-bb0d-4159-8284-86610dc294a5`
+     - `abadiops-kmbbupr` (`kmbbupr.abadiops.com`): `c1ec7a3c-c304-48eb-b1be-03cb25c89e03`
+- Verifikasi: `pasang.mjs --periksa` pas di 4 rumah; render templat `WorkOrder` SUM per peran (`foreman`: `hasEstimated: false`, `hasGuard: true`; `foreman_approver`, `supervisor`, `superintendent`: `hasEstimated: true`, `hasGuard: true`); `node --check` keempat `gas-kamar.js` OK; `wrangler deploy --dry-run` keempat Worker exit 0; `/api/sehat` keempat domain HTTP 200.
+- Belum selesai / berikutnya: sekarang sudah aman untuk mengganti token L1/L2/foreman.
+
 ### 2026-12-31 · Gabriel (+ Claude) · sum — Monitoring dibuka untuk foreman approver, poin di Monitoring hanya untuk L1 dan L2
 - Berubah:
   1. Monitoring web terbuka untuk `foreman_approver` (dulu menunya tampil, lalu dialihkan ke Create WO).
