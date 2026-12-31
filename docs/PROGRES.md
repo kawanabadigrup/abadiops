@@ -12,6 +12,20 @@ Formatnya:
 
 ---
 
+### 2026-12-31 · Raka (+ Antigravity) · sum — gabung & deploy `mar-sum-v56` + verifikasi 7 screenshot browser 4 rumah
+- Berubah:
+  1. Menggabungkan branch `origin/tautan-kartu-4rumah-20261231` (`mar-sum-v56`, menyembunyikan tombol `Edit` di daftar & rincian WO PWA SUM untuk `foreman_approver`) ke `main` (commit `faaa873`). Konflik di `tambalan/2026-12-31-tautan-kartu-4rumah/README.md` diselesaikan dengan mempertahankan baris `mar-sum-v56` dan badge `Foreman Approver`.
+  2. Deploy ulang `abadiops-sum` (`sum.abadiops.com`, Version ID `7f29262e-daef-4672-94bb-ccd9228a66e4`).
+- Verifikasi:
+  - `node --check pwa/sum/app.js` & `pwa/sum/sw.js` OK; `node scripts/uji-serahan-token.mjs` 32/32; `pasang.mjs --periksa sum` sudah terpasang; `wrangler deploy --dry-run` exit 0.
+  - Live `https://sum.abadiops.com/sw.js` menyajikan `var CACHE = 'mar-sum-v56';` dan `/api/sehat` HTTP 200 (`saklar: "supabase"`).
+  - Verifikasi visual 7 screenshot di browser nyata (token hanya di memori dari cermin, tidak dicetak):
+    1. SUM, KMB TRA, KMB Projek, BUPR (masuk sebagai L2): klik mekanik dari Monitoring → address bar sampai ujung tanpa `back=`, tombol `← Kembali ke Monitoring` tampil.
+    2. SUM (masuk sebagai Ruslan / `foreman_approver`): Monitoring → Approved → Detail WO (`WO-20261231-503-G`) tanpa `Base points`, poin, maupun rupiah; menu hanya `Create WO`, `Monitoring`, `Approvals`, dan `Cancel WO`.
+    3. SUM Approvals (Ruslan): badge `FOREMAN APPROVER`, menu tanpa `Dashboard`/`Reports`, kartu WO tanpa tombol pensil (`Override`).
+    4. PWA SUM `sum.abadiops.com` (Ruslan → Approval → Pending): tampil `sum-v56` di atas dan kartu WO Pending tanpa tombol `Edit`.
+- Belum selesai / berikutnya: selesai.
+
 ### 2026-12-31 · Raka (+ Antigravity) · sum — tambah badge Foreman Approver di navbar Create WO
 - Berubah:
   1. `tambalan/2026-12-31-tautan-kartu-4rumah/pasang.mjs` & `README.md`: tambah paket `BADGE_FOREMAN_APPROVER_WO_SUM` untuk menampilkan badge hijau `Foreman Approver` di navbar halaman Create WO (`HTML.WorkOrder`) MAR SUM.
